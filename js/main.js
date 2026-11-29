@@ -209,7 +209,7 @@ for (const [id, kind] of [['play'], ['swing', 'swing'], ['carol', 'carol'], ['ba
 $('village').onclick = () => { $('village').blur(); startGame('village'); };
 const maker = giftMaker({ preset: null }); $('gift-btn').onclick = () => { $('gift-btn').blur(); audio.unlock(); maker.open(); };
 if (giving) { if (giving.to) { $('h1').textContent = `An Advent House for ${giving.to}`; document.title = `An Advent House for ${giving.to}`; } $('gift-btn').firstChild.textContent = '🎁 Make your own gift'; }
-$('back').onclick = () => leaveDay(); addEventListener('keydown', (e) => { if (e.key === 'Escape') leaveDay(); });
+$('back').onclick = (e) => { e.stopPropagation(); leaveDay(); }; $('cap').addEventListener('click', () => document.body.classList.remove('capmin')); addEventListener('keydown', (e) => { if (e.key === 'Escape') leaveDay(); });
 
 // ---------- tweens & camera ----------
 const tweens = []; const tween = (dur, fn) => new Promise((res) => tweens.push({ t: 0, dur, fn, res }));
@@ -255,7 +255,7 @@ function enterDay(d, day) {
   $('num').textContent = d.n; $('title').textContent = def.t; $('text').textContent = def.s; $('tune').textContent = '♪ ' + tuneName(d.n) + ' · yours to play in Carol of the Doors';
   $('villageline').textContent = `🏘 For your village: ${pieceName(d.n)}`;
   const note = giving?.notes[d.n - 1]?.trim(); $('note').hidden = !note; if (note) { $('note-text').textContent = note; $('note-from').textContent = giving.from ? '— ' + giving.from : ''; $('note-from').hidden = !giving.from; }
-  starLine(); document.body.classList.add('day'); audio.tune(d.n);
+  starLine(); document.body.classList.remove('capmin'); document.body.classList.add('day'); audio.tune(d.n);
 }
 function starLine() {
   const s = cur?.spark, el = $('starline'); if (!el) return;
@@ -374,6 +374,7 @@ addEventListener('pointermove', (e) => {
 renderer.domElement.addEventListener('click', (e) => {
   audio.unlock(); idle = 0;
   if (view === 'day' && cur && !cur.leaving) { // inside a door: the star, a secret, or a friendly boing
+    document.body.classList.add('capmin'); // on a small screen, touching the world folds the caption out of the way (CSS)
     const r = cur.click(ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), cur.t);
     if (r === 'star') onStar(); else if (r === 'reveal') { audio.twinkle(3); audio.chime(5); } else if (r === 'tap') audio.chime(Math.floor(rnd(8))); else if (r === 'poke') audio.boing(false);
     return;

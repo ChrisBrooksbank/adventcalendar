@@ -57,7 +57,7 @@ export function giftMaker({ onOpen, onClose, preset } = {}) {
   if (preset) { f.elements.to.value = preset.to; f.elements.from.value = preset.from; preset.notes.forEach((t, i) => { f.elements['n' + (i + 1)].value = t; }); }
   let last = null;
   const close = () => { if (el.hidden) return; el.hidden = true; document.body.classList.remove('gifting'); last?.focus?.(); onClose?.(); };
-  const open = () => { last = document.activeElement; el.hidden = false; document.body.classList.add('gifting'); f.elements.to.focus(); onOpen?.(); };
+  const open = () => { last = document.activeElement; el.hidden = false; document.body.classList.add('gifting'); if (matchMedia('(pointer: coarse)').matches) { f.tabIndex = -1; f.focus({ preventScroll: true }); } else f.elements.to.focus(); onOpen?.(); }; // on a touch screen a focused field would throw the keyboard up over the form at once
   f.addEventListener('input', () => { out.hidden = true; copy.hidden = true; });
   f.onsubmit = async (e) => {
     e.preventDefault();

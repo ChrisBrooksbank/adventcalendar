@@ -140,7 +140,7 @@ docs/               README animation
 <details>
 <summary><strong>Workshop notes: checking changes</strong></summary>
 
-Run `npm install` once, then `npm test`. Playwright starts the server and runs the built-in selftest, opens several doors, checks a gift link from start to finish, and makes sure the **✦ Play** menu opens, closes and starts a game. A second project repeats the menu and gift checks on an emulated iPad, then taps doors and pinches and twists My Village. GitHub Actions runs the same tests on every push and pull request. Set `PW_CHANNEL=chrome` to use your installed Chrome instead of Playwright's Chromium.
+Run `npm install` once, then `npm test`. Playwright starts the server and runs the built-in selftest, opens several doors, checks a gift link from start to finish, and makes sure the **✦ Play** menu opens, closes and starts a game. A second project repeats the menu check on an emulated iPad, then taps doors, folds a door's caption on a phone-sized screen, opens the gift form without raising the keyboard, and pinches and twists My Village. GitHub Actions runs the same tests on every push and pull request. Set `PW_CHANNEL=chrome` to use your installed Chrome instead of Playwright's Chromium.
 
 To check by hand, run the local server, then visit [`/?selftest`](http://localhost:8123/?selftest). The built-in browser checks exercise all 24 scenes, validate the songs, run the concert programme, and report captured errors in a `SELFTEST` result on the page.
 

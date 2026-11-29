@@ -8,9 +8,10 @@ const ready = async (page, url) => {
 const tapDoor = async (page, n) => { const p = await page.evaluate((k) => window.__doorXY(k), n); await page.touchscreen.tap(p.x, p.y); };
 
 test('a tap opens a door', async ({ page }) => {
+  test.setTimeout(300_000);
   const errors = await ready(page, '/?date=2026-12-24');
   await tapDoor(page, 5);
-  await expect(page.locator('body')).toHaveClass(/\bday\b/, { timeout: 120_000 }); // the walk into the door is slow on software WebGL
+  await expect(page.locator('body')).toHaveClass(/\bday\b/, { timeout: 210_000 }); // the walk into the door is slow on software WebGL
   expect(errors).toEqual([]);
 });
 
@@ -53,5 +54,27 @@ test('My Village: pinch zooms, twist turns, and neither builds anything', async 
   const v2 = await page.evaluate(() => window.__villageView());
   expect(Math.abs(v2.yaw - v1.yaw)).toBeGreaterThan(0.5);
   await expect(page.locator('#v-ui')).not.toHaveClass(/\bsel\b/); // lifting the fingers never selected or placed a piece
+  expect(errors).toEqual([]);
+});
+
+test('on a phone, touching a door\'s world folds the caption away, and a tap on it unfolds it', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 659 });
+  const errors = await ready(page, '/?date=2026-12-24&open=7');
+  await expect(page.locator('body')).toHaveClass(/\bday\b/, { timeout: 120_000 });
+  await expect(page.locator('#text')).toBeVisible();
+  await page.touchscreen.tap(260, 180);
+  await expect(page.locator('#text')).toBeHidden();
+  await expect(page.locator('#title')).toBeVisible();
+  await page.locator('#title').tap();
+  await expect(page.locator('#text')).toBeVisible();
+  await expect(page.locator('body')).toHaveClass(/\bday\b/); // unfolding never leaves the door
+  expect(errors).toEqual([]);
+});
+
+test('the gift form opens without throwing the keyboard up', async ({ page }) => {
+  const errors = await ready(page, '/?date=2026-12-24');
+  await page.locator('#gift-btn').tap();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement.tagName)).not.toMatch(/INPUT|TEXTAREA/);
   expect(errors).toEqual([]);
 });

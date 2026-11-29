@@ -2,6 +2,7 @@
 const { test, expect } = require('@playwright/test');
 
 test('a gift link survives the round trip, notes and all', async ({ page }) => {
+  test.setTimeout(360_000); // four page loads and a real door opening, all on software WebGL
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/?date=2026-12-24');
   await expect(page.locator('body')).toHaveClass(/ready/, { timeout: 60_000 });
@@ -35,7 +36,7 @@ test('a gift link survives the round trip, notes and all', async ({ page }) => {
   // each gift keeps its own progress, apart from your own calendar (?click opens the door for real, which saves)
   await page.goto(`/?date=2026-12-24&click=3${hash}`);
   const giftKey = () => page.evaluate(() => Object.keys(localStorage).find((k) => /^advent-\d{4}-gift-\w+-preview$/.test(k)) ?? null);
-  await expect.poll(giftKey, { timeout: 120_000 }).not.toBeNull();
+  await expect.poll(giftKey, { timeout: 200_000 }).not.toBeNull();
   const keys = await page.evaluate(() => Object.keys(localStorage));
   expect(keys).not.toContain('advent-2026-preview');
   expect(errors).toEqual([]);

@@ -190,7 +190,8 @@ export function createVillage({ dom, audio, onExit, host }) {
     .vp b { font: 700 17px/1.05 "Mountains of Christmas", Georgia, serif; color: var(--gold); } .vp small { color: #b9c8f5; font-style: italic; } .vp i { font-style: normal; color: #ffe9a0; }
     .vp.on { background: rgba(255,226,160,.25); border-color: var(--gold); box-shadow: 0 0 18px rgba(255,200,100,.5); } .vp.new { animation: glow 2.4s ease-in-out infinite; }
     .vp.ghost { opacity: .6; border-style: dashed; cursor: default; } .vp.ghost b { color: #b9c8f5; }
-    .vp:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }`;
+    .vp:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    @media (pointer: coarse), (max-height: 760px) { .vp { width: 140px; overflow: hidden; } .vp i { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .vp small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } } /* short or touch screens: the card's lines stay inside it */`;
   document.head.appendChild(css);
 
   function hint(text) { $('v-hint').textContent = text; }

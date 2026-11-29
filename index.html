@@ -138,6 +138,33 @@
   .gift-out input { font-size: 14px; } .gift-out .gift-hint { margin: 6px 0 4px; font-size: 16px; }
   .gift-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
   .gift-row .pill { pointer-events: auto; }
+  /* ---------- phones ---------- */
+  /* inside a door, a touch on the world folds the caption down to its title, so the scene (and its hidden star) can be
+     seen; a tap on the caption unfolds it. Only small screens fold: the class does nothing on a desktop. */
+  @media (max-width: 600px), (max-height: 500px) {
+    body.capmin #cap { pointer-events: auto; cursor: pointer; padding-top: 24px; }
+    body.capmin #cap p, body.capmin #tune, body.capmin #villageline, body.capmin #note { display: none; }
+    body.capmin #cap h2 { font-size: clamp(24px, 4.4vh, 34px); margin-bottom: 2px; }
+    body.capmin #cap .n::after { content: " · tap for the story"; letter-spacing: .08em; text-transform: none; font-style: italic; font-weight: 500; }
+  }
+  /* phones on their side: the header gets compact, and a door's caption becomes a panel down the left */
+  @media (max-height: 500px) and (orientation: landscape) {
+    header { padding-top: calc(6px + env(safe-area-inset-top)); }
+    header h1 { font-size: 26px; } #status { margin-top: 2px; font-size: 14px; }
+    #play-btn, #village, #gift-btn { margin: 6px 3px 0; padding: 8px 14px; font-size: 15px; }
+    #cap { top: 0; right: auto; width: min(48vw, 440px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; justify-content: flex-end;
+      padding: calc(14px + env(safe-area-inset-top)) 18px calc(12px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
+      background: linear-gradient(to right, rgba(4, 7, 26, .9), rgba(4, 7, 26, .7) 70%, transparent); transform: translateX(-20px); }
+    #cap > * { flex-shrink: 0; } body.day #cap { pointer-events: auto; } /* so a long caption (a gift note) can scroll */
+    #cap h2 { font-size: 30px; } #cap p { font-size: 16px; } #tune, #starline, #villageline { font-size: 14px; } #back { margin-top: 8px; padding: 7px 18px; }
+    #note { margin: 8px auto 2px; padding: 10px 16px 8px; } #note blockquote { font-size: 19px; }
+    body.capmin #cap { top: auto; padding-top: 18px; }
+  }
+  /* the narrowest phones: keep the title clear of the sound button and the three pills on one row */
+  @media (max-width: 360px) {
+    header { padding-left: 8px; padding-right: 8px; } header h1 { font-size: 25px; } #status { padding: 0 46px; font-size: 14px; }
+    #play-btn, #village, #gift-btn { margin: 8px 0 0; padding: 9px 9px; font-size: 14px; }
+  }
   @media (prefers-reduced-motion: reduce) { body.day #note:not([hidden]) { animation: none; } }
   @media (prefers-reduced-motion: reduce) { #play-btn, #village, #g-magic.low { animation: none; } }
   @media (prefers-reduced-motion: reduce) { .ui, #fade, #veil { transition-duration: .01s; } }
