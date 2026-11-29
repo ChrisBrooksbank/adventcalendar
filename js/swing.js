@@ -230,7 +230,8 @@ export function createSwing({ dom, audio, seed = 'tonight', onExit, setPR, getPR
     const b = anchor; b.dead = true; b.regrow = T + 2.5; falling.push({ o: b.o, vy: 0 }); b.o = null; snaps++; release(true); vy = Math.min(vy, 2); audio.snap(); pop('Snap!'); sparkle(b.x, b.y + 0.6, 16, 3, SNOW, 1.1); if (!reduced) shake = 0.5;
   }
   function bounce(b) {
-    const big = b.kind === 'antler'; vy = big ? TUNE.antlerV : TUNE.hatV; vx = Math.max(vx + 1, big ? TUNE.antlerX : TUNE.hatX); if (b.lead) { vx = 4; vy = 10; } // Monty's back only hops him forward, onto the antlers oy += py - b.top - 0.72; py = b.top + 0.72; (b.lead ?? b).t0 = T; bounces++; bonus += big ? 25 : 10;
+    const big = b.kind === 'antler'; vy = big ? TUNE.antlerV : TUNE.hatV; vx = Math.max(vx + 1, big ? TUNE.antlerX : TUNE.hatX); if (b.lead) { vx = 4; vy = 10; } // Monty's back only hops him forward, onto the antlers
+    oy += py - b.top - 0.72; py = b.top + 0.72; (b.lead ?? b).t0 = T; bounces++; bonus += big ? 25 : 10;
     flip = 0; rzBase = 0; boostT = big ? 1 : 0.4; audio.boing(big); pop(big ? 'Boing! +25' : 'Boing! +10', big); fx.burst(px, b.top, 0.4, big ? 60 : 30, 5, big ? SPARK : SNOW, 1.1, 1.2, 4); if (navigator.vibrate) navigator.vibrate(20);
     if (big) { flare = Math.max(flare, 0.6); audio.jingle(0.08); }
   }
