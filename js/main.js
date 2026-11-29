@@ -20,7 +20,7 @@ import { createCarol } from './carol.js';
 import { validate as validateSongs } from './songs.js';
 import { createBand, glockenspiel } from './band.js';
 import { HURON } from './tunes.js';
-import { Q, initLook, GradeShader, HOME_GRADE, applyGrade, tierUniforms, portalRig, captureLoop, windowMaterial, watchFrames, resetWatch, applyPendingDrop, LW } from './look.js';
+import { Q, initLook, GradeShader, HOME_GRADE, applyGrade, tierUniforms, portalRig, captureLoop, windowMaterial, watchFrames, resetWatch, applyPendingDrop, lostGL, LW } from './look.js';
 import { createSky, streak, RIDDLES } from './stars.js';
 import { createVillage, pieceName } from './village.js';
 import { readGift, giftMaker } from './gift.js';
@@ -56,11 +56,21 @@ const tomorrow = () => { const d = dayOfDec(); return d >= 1 && d < 24 && opened
 
 // ---------- renderer ----------
 const $ = (id) => document.getElementById(id);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-let PR = Math.min(devicePixelRatio, Q.tier === 0 ? 1 : 2); renderer.setPixelRatio(PR); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+// everything is drawn through the composer, so the canvas's own multisampling only costs memory: lighter tiers (tablets,
+// phones) go without it, keep a smaller multisampled scene target, and cap the pixel ratio a little lower
+const renderer = new THREE.WebGLRenderer({ antialias: Q.tier === 2, powerPreference: 'high-performance' });
+let PR = Math.min(devicePixelRatio, Q.tier === 0 ? 1 : Q.tier === 1 ? 1.5 : 2); renderer.setPixelRatio(PR); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
 $('stage').appendChild(renderer.domElement); initLook(renderer);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(45, 1, 0.1, 600);
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: Q.tier === 2 ? 4 : 2 }));
+// if the GPU is taken away (iPad Safari does this when memory runs short) the house would go black: instead, say so
+// and come back one quality tier lighter. Twice in one visit and it waits for a tap rather than looping.
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); const tries = lostGL(), veil = $('veil'); document.body.classList.remove('ready');
+  if (veil) veil.textContent = tries <= 2 ? 'The house is catching its breath…' : 'Tap to light the house again';
+  const again = () => location.reload();
+  if (tries <= 2) { renderer.domElement.addEventListener('webglcontextrestored', again, { once: true }); setTimeout(again, 2500); } else addEventListener('pointerdown', again, { once: true });
+});
 const rp = new RenderPass(scene, camera), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.65, 0.7, 0.88), grade = new ShaderPass(GradeShader), GU = grade.uniforms;
 // a single non-finite pixel (a shader edge case) would be blurred by the bloom into a flashing black square: the bloom never sees one
 { const hp = bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); float sum = texel.r + texel.g + texel.b; texel = ( sum != sum || sum > 6e4 ) ? vec4( 0.0 ) : min( texel, vec4( 64.0 ) );'); hp.needsUpdate = true; }
@@ -334,12 +344,12 @@ async function leaveGame() {
   if (game.leave) { // the concert: the friends walk home while the camera pulls back
     game.leave(); document.body.classList.remove('game', 'band'); const from = camPos.clone(), fl2 = camLook.clone();
     await tween(1.8, (k) => { camPos.lerpVectors(from, home, easeIO(k)); camLook.lerpVectors(fl2, homeLook, easeIO(k)); });
-    game.stop(); view = 'main'; mode = 'home'; busy = false; document.body.classList.remove('focus'); status(); return;
+    game.stop(); view = 'main'; mode = 'home'; busy = false; document.body.classList.remove('focus'); status(); onTierDrop(); return;
   }
   if (game.inPlace) {
     game.stop(); view = 'main'; document.body.classList.remove('game', 'carol'); const from = camPos.clone(), fl2 = camLook.clone();
     await tween(1.4, (k) => { camPos.lerpVectors(from, home, easeIO(k)); camLook.lerpVectors(fl2, homeLook, easeIO(k)); });
-    mode = 'home'; busy = false; document.body.classList.remove('focus'); status(); return;
+    mode = 'home'; busy = false; document.body.classList.remove('focus'); status(); onTierDrop(); return;
   }
   $('mist').classList.add('on'); await tween(0.5, () => {});
   game.stop(); view = 'main'; rp.scene = scene; rp.camera = camera; resize(); document.body.classList.remove('game', 'swing', 'vill'); $('mist').classList.remove('on');
@@ -418,8 +428,8 @@ function tick(dt) {
   T += dt;
   for (let i = tweens.length - 1; i >= 0; i--) { const tw = tweens[i]; tw.t += dt; const k = clamp(tw.t / tw.dur); tw.fn(k); if (k >= 1) { tweens.splice(i, 1); tw.res(); } }
   U.time.value = T; GU.uTime.value = T;
-  if (view === 'main') { updateMain(dt); if (portal) { portal.day.t += dt; portal.day.update(portal.day.t, dt); renderPortal(); } }
-  else if (view === 'game') game.update(dt);
+  if (view === 'main') { updateMain(dt); if (portal) { portal.day.t += dt; portal.day.update(portal.day.t, dt); renderPortal(); } else if (!STEPS && mode === 'home' && !busy) watchFrames(rawDt, onTierDrop); }
+  else if (view === 'game') { game.update(dt); if (!STEPS && game.inPlace) watchFrames(rawDt, null); } // the carol and the concert play on the house itself: a drop waits until they finish
   else if (view === 'peek' && peek) { peek.day.t += dt; peek.day.update(peek.day.t, dt, mx * 0.5, my * 0.5); }
   else if (cur) { cur.t += dt; cur.update(cur.t, dt, mx, my); if (!STEPS) watchFrames(rawDt, null); }
   look();
@@ -499,6 +509,8 @@ window.__bandTest = () => {
   g.stop(); return out.length ? out : 'all 25 carols ok';
 };
 window.__peek = () => game?.peek?.();
+window.__villageView = () => game?.view; // the village camera's zoom and turn, for the tablet test
+window.__doorXY = (n) => { const d = doors.find((x) => x.n === n), p = new THREE.Vector3(d.x, d.y + DH / 2, 0.1).project(camera); return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight }; }; // where a door sits on screen, for tapping it in tests
 // renders n game frames back to back and reports the average cost of one (ms), GPU included
 window.__gamePerf = (n = 120) => { const gl = renderer.getContext(), px = new Uint8Array(4), t0 = performance.now(); for (let i = 0; i < n; i++) { game.update(1 / 60); composer.render(); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const ms = (performance.now() - t0) / n; renderer.render(game.scene, game.camera); return { ms: +ms.toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, pr: PR, w: innerWidth, h: innerHeight, stats: game.stats }; };
 start().then(() => {
