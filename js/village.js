@@ -180,17 +180,18 @@ export function createVillage({ dom, audio, onExit, host }) {
   document.body.appendChild(ui);
   const css = document.createElement('style'); css.textContent = `
     #v-ui { inset: 0; opacity: 0; transition: opacity .6s; } body.village #v-ui { opacity: 1; } body.village #g-top, body.village #g-card { display: none; }
-    #v-top { position: absolute; top: clamp(8px, 1.6vh, 18px); left: 50%; transform: translateX(-50%); width: min(92vw, 560px); text-align: center; text-shadow: 0 2px 14px rgba(0,10,40,.9); }
+    #v-top { position: absolute; top: calc(clamp(8px, 1.6vh, 18px) + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(92vw, 560px); text-align: center; text-shadow: 0 2px 14px rgba(0,10,40,.9); }
     #v-title { font: 700 clamp(30px, 5vh, 50px)/1 "Mountains of Christmas", Georgia, serif; color: var(--gold); }
     #v-cheer { margin-top: 4px; font-size: clamp(16px, 2.3vh, 21px); color: #fff6dc; } #v-hint { margin-top: 4px; font-style: italic; color: #cfdaff; font-size: clamp(14px, 2vh, 18px); min-height: 1.3em; text-wrap: balance; }
-    #v-tools { position: absolute; left: 0; right: 0; bottom: calc(clamp(96px, 15vh, 130px) + 8px); display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 0 16px; }
+    #v-tools { position: absolute; left: 0; right: 0; bottom: calc(clamp(96px, 15vh, 130px) + 8px + env(safe-area-inset-bottom)); display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 0 16px; }
     body.village #v-tools .pill, body.village #v-tray .vp { pointer-events: auto; } #v-tools .pill { padding: 7px 16px; } #v-turn, #v-away { display: none; } #v-ui.sel #v-turn, #v-ui.sel.placed #v-away { display: inline-block; }
-    #v-tray { position: absolute; left: 0; right: 0; bottom: 0; height: clamp(96px, 15vh, 130px); display: flex; gap: 8px; overflow-x: auto; padding: 8px 16px 14px; background: linear-gradient(to top, rgba(4,7,26,.85), rgba(4,7,26,0)); scroll-snap-type: x proximity; }
+    #v-tray { position: absolute; left: 0; right: 0; bottom: 0; height: calc(clamp(96px, 15vh, 130px) + env(safe-area-inset-bottom)); display: flex; gap: 8px; overflow-x: auto; padding: 8px calc(16px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); background: linear-gradient(to top, rgba(4,7,26,.85), rgba(4,7,26,0)); scroll-snap-type: x proximity; }
     .vp { flex: 0 0 auto; width: clamp(104px, 15vh, 128px); scroll-snap-align: start; border-radius: 14px; border: 1px solid rgba(255,226,160,.45); background: rgba(8,14,44,.7); color: #fff6dc; font: 500 15px/1.15 "Cormorant Garamond", serif; padding: 6px 8px; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; }
     .vp b { font: 700 17px/1.05 "Mountains of Christmas", Georgia, serif; color: var(--gold); } .vp small { color: #b9c8f5; font-style: italic; } .vp i { font-style: normal; color: #ffe9a0; }
     .vp.on { background: rgba(255,226,160,.25); border-color: var(--gold); box-shadow: 0 0 18px rgba(255,200,100,.5); } .vp.new { animation: glow 2.4s ease-in-out infinite; }
     .vp.ghost { opacity: .6; border-style: dashed; cursor: default; } .vp.ghost b { color: #b9c8f5; }
-    .vp:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }`;
+    .vp:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    @media (pointer: coarse), (max-height: 760px) { .vp { width: 140px; overflow: hidden; } .vp i { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .vp small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } } /* short or touch screens: the card's lines stay inside it */`;
   document.head.appendChild(css);
 
   function hint(text) { $('v-hint').textContent = text; }
@@ -212,16 +213,33 @@ export function createVillage({ dom, audio, onExit, host }) {
 
   // ---------- pointer ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), groundP = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
-  let down = null;
+  let down = null, pinch = null; const fingers = new Map(); // two fingers on a touch screen: pinch to zoom, twist to turn
+  const pair = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, ang: Math.atan2(b.y - a.y, b.x - a.x) }; };
   function tileAt(e) { ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); if (!ray.ray.intersectPlane(groundP, hit)) return null; const [i, j] = tileOf(hit.x, hit.z); return i >= 0 && j >= 0 && i < N && j < N ? [i, j] : null; }
-  function onDown(e) { if (!active || e.target !== dom) return; down = { x: e.clientX, y: e.clientY, yaw, moved: false, id: e.pointerId }; try { dom.setPointerCapture(e.pointerId); } catch { /* ignore */ } }
+  function onDown(e) {
+    if (!active || e.target !== dom) return;
+    if (e.pointerType === 'touch') {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size === 2) { down = null; cursor.visible = false; pinch = { ...pair(), dist: distTo, yaw: yawTo, twist: false }; try { dom.setPointerCapture(e.pointerId); } catch { /* ignore */ } return; }
+      if (fingers.size > 2 || pinch) return;
+    }
+    down = { x: e.clientX, y: e.clientY, yaw, moved: false, id: e.pointerId }; try { dom.setPointerCapture(e.pointerId); } catch { /* ignore */ } }
   function onMove(e) {
     if (!active) return;
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) {
+      if (fingers.size < 2) return; const p = pair(); let da = p.ang - pinch.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
+      distTo = clamp(pinch.dist * (pinch.d / p.d), 13, 40);
+      if (!pinch.twist && Math.abs(da) > 0.15) pinch.twist = true; // a deliberate twist, not the wobble of a pinch
+      if (pinch.twist) yawTo = yaw = pinch.yaw - da;
+      return;
+    }
     if (down && e.pointerId === down.id) { const dx = e.clientX - down.x; if (Math.abs(dx) > 8) down.moved = true; if (down.moved) yawTo = yaw = down.yaw - dx * 0.008; }
     const t = tileAt(e); cursor.visible = !!t && !!selected && !down?.moved; if (t) cursor.position.set(at(t[0]), 0.04, at(t[1]));
     if (t) cursor.material.color.set(occupant(t[0], t[1]) && occupant(t[0], t[1]) !== selected ? 0xff8070 : 0xffe9a0).multiplyScalar(1.2);
   }
   function onUp(e) {
+    fingers.delete(e.pointerId); if (pinch) { if (!fingers.size) pinch = null; return; } // lifting from a pinch never builds
     if (!active || !down || e.pointerId !== down.id) return; const wasDrag = down.moved; down = null; if (wasDrag) return;
     const t = tileAt(e); if (!t) return; const o = occupant(t[0], t[1]);
     if (selected && !o) { // build here (or move here)
@@ -237,7 +255,8 @@ export function createVillage({ dom, audio, onExit, host }) {
   function onWheel(e) { if (!active) return; e.preventDefault(); distTo = clamp(distTo * (e.deltaY > 0 ? 1.1 : 0.9), 13, 40); }
   function onKey(e) { if (!active) return; if (e.key === 'Escape') exit(); if (e.key === 'ArrowLeft') yawTo -= Math.PI / 4; if (e.key === 'ArrowRight') yawTo += Math.PI / 4; if ((e.key === 'r' || e.key === 'R') && selected && layout[selected]) turn(); }
   function turn() { layout[selected][2] = ((layout[selected][2] ?? 0) + 1) % 4; saveLayout(); place(selected); audio.chime(2); }
-  const LISTEN = [[dom, 'pointerdown', onDown], [window, 'pointermove', onMove], [window, 'pointerup', onUp], [dom, 'wheel', onWheel], [window, 'keydown', onKey]];
+  function onCancel(e) { fingers.delete(e.pointerId); if (!fingers.size) pinch = null; if (down?.id === e.pointerId) down = null; }
+  const LISTEN = [[dom, 'pointerdown', onDown], [window, 'pointermove', onMove], [window, 'pointerup', onUp], [window, 'pointercancel', onCancel], [dom, 'wheel', onWheel], [window, 'keydown', onKey]];
   function exit() { if (!active || exit.busy) return; exit.busy = true; onExit?.(); }
 
   // ---------- life ----------
@@ -252,7 +271,7 @@ export function createVillage({ dom, audio, onExit, host }) {
     people(); select(0); const fresh = owned().filter((n) => !layout[n]); if (fresh.length) select(fresh[fresh.length - 1]);
     dist = 30; distTo = innerWidth < innerHeight ? 26 : 19; audio.chime(4);
   }
-  function stop() { active = false; document.body.classList.remove('village'); LISTEN.forEach(([t, ev, f]) => t.removeEventListener(ev, f)); cursor.visible = false; dom.style.cursor = 'default'; }
+  function stop() { active = false; fingers.clear(); pinch = down = null; document.body.classList.remove('village'); LISTEN.forEach(([t, ev, f]) => t.removeEventListener(ev, f)); cursor.visible = false; dom.style.cursor = 'default'; }
   function update(dt) {
     T += dt; yaw = lerp(yaw, yawTo, Math.min(1, dt * 6)); dist = lerp(dist, distTo, Math.min(1, dt * 3));
     camera.position.set(focus.x + Math.sin(yaw) * dist, dist * 0.6, focus.z + Math.cos(yaw) * dist); camera.lookAt(focus.x, -1.2, focus.z);
@@ -271,5 +290,5 @@ export function createVillage({ dom, audio, onExit, host }) {
     fx.update(dt);
   }
   function resize(a) { camera.aspect = a; camera.updateProjectionMatrix(); }
-  return { scene, camera, start, stop, update, resize, stats: {}, get cheer() { return totalCheer(); } };
+  return { scene, camera, start, stop, update, resize, stats: {}, get cheer() { return totalCheer(); }, get view() { return { dist: distTo, yaw: yawTo }; } };
 }

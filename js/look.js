@@ -6,7 +6,10 @@ import { THREE, clamp, rnd, setDetail, skyDome, U, SPARKLE, PX } from './kit.js'
 // ---------- quality ----------
 const qs = new URLSearchParams(location.search), qp = qs.get('q');
 const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-export const Q = { tier: qp !== null ? clamp(Math.round(+qp), 0, 2) : coarse || /Mobi|Android/i.test(navigator.userAgent) ? 1 : 2, fixed: qp !== null };
+const store = (() => { try { return sessionStorage; } catch { return null; } })(), LOST = 'advent-house-lost';
+const lost = +(store?.getItem(LOST) ?? 0); // GPU losses this visit: each one starts the house a tier lighter
+export const Q = { tier: qp !== null ? clamp(Math.round(+qp), 0, 2) : Math.max(0, (coarse || /Mobi|Android/i.test(navigator.userAgent) ? 1 : 2) - lost), fixed: qp !== null };
+export const lostGL = () => { const n = lost + 1; try { store?.setItem(LOST, String(n)); } catch { /* private mode */ } return n; };
 setDetail(Q.tier === 2 ? 1.5 : 1);
 let R = null; export const initLook = (renderer) => {
   R = renderer; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -141,7 +144,9 @@ export function portalRig(day, zEnd) {
 // plays it back, softly blended, so the house front slowly fills with tiny moving worlds.
 export const LW = { w: 160, h: 198, cols: 4, rows: 3 };
 export function captureLoop(day, rt) {
-  const { w, h, cols, rows } = LW, N = cols * rows;
+  // up to 24 of these stay alive at once, so lighter tiers film them smaller (about half, then a quarter, of the memory)
+  const k = Q.tier === 2 ? 1 : Q.tier === 1 ? 0.75 : 0.5, w = Math.round(LW.w * k), h = Math.round(LW.h * k), { cols, rows } = LW, N = cols * rows;
+  if (rt && (rt.width !== w * cols || rt.height !== h * rows)) rt.setSize(w * cols, h * rows);
   rt ??= new THREE.WebGLRenderTarget(w * cols, h * rows, { type: THREE.HalfFloatType });
   const cam = day.camera, a = cam.aspect; cam.aspect = w / h; cam.updateProjectionMatrix(); const t0 = Math.max(day.t ?? 0, 8), sm = R.shadowMap.autoUpdate;
   for (let i = 0; i < N; i++) {

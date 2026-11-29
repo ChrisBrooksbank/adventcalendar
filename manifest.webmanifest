@@ -1,0 +1,15 @@
+{
+  "name": "The Advent House",
+  "short_name": "Advent House",
+  "description": "A magical three.js advent calendar",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#060b24",
+  "theme_color": "#060b24",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

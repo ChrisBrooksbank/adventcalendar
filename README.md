@@ -67,7 +67,7 @@ Visiting outside December? The house and its activities are still worth a trip. 
 | George Swings | Hold to hook; release to fling | Hold **Space / Enter / ↑**, then release |
 | Carol of the Doors | Select a carol, then tap the lit doors; try **Free play** | Door rows, bottom to top: **ZXCVBN**, **ASDFGH**, **QWERTY**, **123456** |
 | The Friends’ Concert | Tap the players; choose **Another carol** | **Esc** returns home |
-| My Village | Tap a piece in the tray (or a building), then tap an empty square to build or move it; drag to look around; **⟲ ⟳** turn the view; **Turn piece** and **Put away** act on the selected piece | **← →** turn the view; **R** turns the selected piece; **Esc** returns home |
+| My Village | Tap a piece in the tray (or a building), then tap an empty square to build or move it; drag to look around; on a touch screen, pinch to zoom and twist two fingers to turn; **⟲ ⟳** turn the view; **Turn piece** and **Put away** act on the selected piece | **← →** turn the view; **R** turns the selected piece; **Esc** returns home |
 
 Use the on-screen back buttons to return. In Carol of the Doors, **Esc** first returns to the song menu, then to the house.
 
@@ -131,7 +131,7 @@ js/
   tunes.js          Melodies and tune names
 vendor/three/       Bundled Three.js, post-processing, Reflector and RoundedBoxGeometry modules
 sound-test.html     Sound audition page
-tests/              Playwright browser tests: selftest, door scenes, gift links, the Play menu
+tests/              Playwright browser tests: selftest, door scenes, gift links, the Play menu, tablet touch
 playwright.config.js  Test settings (WebGL on SwiftShader, local server on port 8124)
 .github/workflows/  CI: runs the browser tests on every push and pull request
 docs/               README animation
@@ -140,7 +140,7 @@ docs/               README animation
 <details>
 <summary><strong>Workshop notes: checking changes</strong></summary>
 
-Run `npm install` once, then `npm test`. Playwright starts the server and runs the built-in selftest, opens several doors, checks a gift link from start to finish, and makes sure the **✦ Play** menu opens, closes and starts a game. GitHub Actions runs the same tests on every push and pull request. Set `PW_CHANNEL=chrome` to use your installed Chrome instead of Playwright's Chromium.
+Run `npm install` once, then `npm test`. Playwright starts the server and runs the built-in selftest, opens several doors, checks a gift link from start to finish, and makes sure the **✦ Play** menu opens, closes and starts a game. A second project repeats the menu check on an emulated iPad, then taps doors, folds a door's caption on a phone-sized screen, opens the gift form without raising the keyboard, and pinches and twists My Village. GitHub Actions runs the same tests on every push and pull request. Set `PW_CHANNEL=chrome` to use your installed Chrome instead of Playwright's Chromium.
 
 To check by hand, run the local server, then visit [`/?selftest`](http://localhost:8123/?selftest). The built-in browser checks exercise all 24 scenes, validate the songs, run the concert programme, and report captured errors in a `SELFTEST` result on the page.
 
