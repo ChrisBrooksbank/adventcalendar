@@ -1,31 +1,40 @@
 // Carol of the Doors — the house front is an instrument. The 6×4 grid of doors is two octaves of music box
 // (bottom-left lowest, a semitone per door); sparks fall from the roof star and you tap each door as its ring closes.
+// The cues borrow osu!'s: the next doors glow softly first, an approach ring closes onto each lit door's frame,
+// a dotted trail of follow points leads from each door to the next, and a hit bursts outward.
 // Unlike the other games this one plays on the real house, so it borrows the main scene through `host`.
-import { THREE, rnd, clamp, easeIO } from './kit.js';
+import { THREE, rnd, clamp, easeIO, sprite, glowTex } from './kit.js';
 import { DW, DH } from './doors.js';
 import { tuneName } from './audio.js';
 import { chart } from './songs.js';
 
 // ---------- tuning ----------
 export const TUNE = {
-  lead: 1.8,                 // seconds a spark takes to fall
+  lead: [2.4, 1.8],          // seconds a door is lit before its note (the spark's fall): Gentle, All
+  deck: 1.6,                 // and, before that, how long it glows softly 'on deck' as one of the next doors
   perfect: 0.08, good: 0.17, // timing windows either side of the beat
   gap: [0.42, 0.16],         // closest two notes you are asked to play: Gentle, All
   full: 28,                  // the streak that lights the whole roofline
   dance: 8,                  // the streak that gets the friends dancing
+  ring: 0.8,                 // how far outside its door an approach ring starts
+  dot: 0.5,                  // spacing of the follow points between one door and the next
 };
-const KEYS = ['zxcvbn', 'asdfgh', 'qwerty', '123456'], COLS = 6, ROWS = 4, SX = 2.62, SY = 2.78, PW = DW * 2.3, PH = DH * 2.3;
+const KEYS = ['zxcvbn', 'asdfgh', 'qwerty', '123456'], COLS = 6, ROWS = 4, SX = 2.62, SY = 2.78, PW = DW * 2.6, PH = DH * 2.2; // room for the approach ring at its widest
 const GOLD = [0xffd34d, 0xffffff, 0xffe9a0];
 
 const padShader = {
   vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-  fragmentShader: `uniform vec3 uCol; uniform float uFlash,uOn,uBad,uStars; uniform vec4 uRings; varying vec2 vUv;
+  fragmentShader: `uniform vec3 uCol; uniform float uFlash,uOn,uBad,uStars,uNext,uPop; uniform vec4 uRings; varying vec2 vUv;
     float bx(vec2 p, vec2 b){ vec2 d=abs(p)-b; return length(max(d,0.))+min(max(d.x,d.y),0.); }
     void main(){ vec2 p=(vUv-.5)*vec2(${PW.toFixed(3)},${PH.toFixed(3)}), b=vec2(${(DW / 2).toFixed(3)},${(DH / 2).toFixed(3)});
       float d=bx(p,b), edge=smoothstep(.09,0.,abs(d-.06)), fill=smoothstep(.05,-.3,d), glow=exp(-max(d,0.)*3.5);
       vec3 c=uCol*(uOn*(edge*.9+fill*.14)+uFlash*(fill*.9+glow*.8+edge))+vec3(1.,.22,.16)*uBad*(edge+fill*.35);
-      for(int i=0;i<4;i++){ float k=uRings[i]; if(k>=0.){ float dr=bx(p,b+(1.-k)*1.05), w=.05+.06*k;
-        c+=mix(uCol,vec3(1.,.95,.8),k*k)*smoothstep(w,0.,abs(dr-.06))*smoothstep(0.,.15,k)*(.5+k); } }
+      float cue=0.; // a door whose note is coming fills with its colour, fullest on the beat, and a ring closes in on its frame
+      for(int i=0;i<4;i++){ float k=uRings[i]; if(k>=0.){ cue=max(cue,k); float dr=bx(p,b+(1.-k)*${TUNE.ring.toFixed(2)}), w=.06+.06*k;
+        c+=mix(uCol,vec3(1.,.95,.8),k*k)*smoothstep(w,0.,abs(dr-.06))*smoothstep(0.,.3,k)*(.9+1.3*k); } }
+      if(cue>0.) c+=uCol*(.25+.75*cue*cue)*(fill*.75+edge*1.2+glow*.35);
+      c+=uCol*uNext*(edge*.8+fill*.1)+vec3(1.,.95,.8)*smoothstep(.85,1.,cue)*edge;
+      if(uPop>0.){ float dp=bx(p,b+uPop*.55); c+=mix(uCol,vec3(1.),.5)*smoothstep(.1,0.,abs(dp-.06))*(1.-uPop)*2.; } // a hit bursts outward
       for(int i=0;i<3;i++){ if(float(i)<uStars){ vec2 q=p-vec2((float(i)-(uStars-1.)*.5)*.36,b.y+.36); c+=vec3(1.,.82,.35)*smoothstep(.13,0.,length(q))*1.6; } }
       gl_FragColor=vec4(c,1.); }`,
 };
@@ -43,11 +52,30 @@ export function createCarol({ host, dom, audio, onExit, bot = false, record = tr
   for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
     const idx = j * COLS + i, x = (i - 2.5) * SX, y = 1.0 + j * SY + DH / 2, col = new THREE.Color().setHSL((idx % 12) / 12, 0.85, 0.6);
     const mat = new THREE.ShaderMaterial({ ...padShader, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { uCol: { value: col }, uFlash: { value: 0 }, uOn: { value: 0 }, uBad: { value: 0 }, uStars: { value: 0 }, uRings: { value: new THREE.Vector4(-1, -1, -1, -1) } } });
+      uniforms: { uCol: { value: col }, uFlash: { value: 0 }, uOn: { value: 0 }, uBad: { value: 0 }, uStars: { value: 0 }, uNext: { value: 0 }, uPop: { value: 0 }, uRings: { value: new THREE.Vector4(-1, -1, -1, -1) } } });
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, 0.42); m.renderOrder = 5; group.add(m);
-    pads.push({ idx, x, y, col, u: mat.uniforms, flash: 0, bad: 0, on: 0, nr: 0, door: host.doors.find((d) => Math.abs(d.x - x) < 0.1 && Math.abs(d.y + DH / 2 - y) < 0.1) });
+    pads.push({ idx, x, y, col, u: mat.uniforms, flash: 0, bad: 0, on: 0, nr: 0, next: 0, pop: 0, door: host.doors.find((d) => Math.abs(d.x - x) < 0.1 && Math.abs(d.y + DH / 2 - y) < 0.1) });
   }
   const byN = (n) => pads.find((p) => p.door.n === n);
+  // follow points: a dotted trail from each door to the one after it, as osu! draws between its circles
+  const dots = Array.from({ length: 90 }, () => { const s = sprite(glowTex(), 0xfff2c8, 0.34, 0, 0, 0.55, group, 0); s.renderOrder = 6; s.visible = false; return s; });
+  function trail() {
+    let used = 0; if (state === 'play') {
+      const lead = TUNE.lead[diff];
+      for (let i = Math.max(0, ti - 1); i + 1 < targets.length && used < dots.length; i++) {
+        const a = targets[i], b = targets[i + 1], show = songT - (b.t - lead - TUNE.deck); if (show < 0) break; // b is not glowing yet
+        if (a.pad === b.pad || songT > b.t) continue; const A = pads[a.pad], B = pads[b.pad];
+        const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+        const inA = Math.min(Math.abs(DW / 2 / (ux || 1e-9)), Math.abs(DH / 2 / (uy || 1e-9))) + 0.3, inB = inA, span = L - inA - inB; if (span <= 0) continue;
+        const n = Math.max(1, Math.round(span / TUNE.dot)), span1 = b.t - a.t;
+        for (let k = 0; k <= n && used < dots.length; k++) {
+          const f = n ? k / n : 0.5, grow = clamp(show / 0.45 - f), fade = clamp((a.t + f * span1 - songT) / 0.15 + 1), o = grow * fade * 0.9; if (o <= 0.01) continue;
+          const s = dots[used++]; s.visible = true; s.material.opacity = o; s.position.set(A.x + ux * (inA + span * f), A.y + uy * (inA + span * f), 0.55); s.scale.setScalar(0.34 * (0.6 + 0.4 * grow));
+        }
+      }
+    }
+    for (let i = used; i < dots.length; i++) dots[i].visible = false;
+  }
 
   // ---------- state ----------
   let active = false, state = 'idle', aspect = 1, diff = diff0 ?? (store('advent-cd-diff') === '1' ? 1 : 0), cur = 0, ch = null, targets = [], low = 60;
@@ -96,15 +124,15 @@ export function createCarol({ host, dom, audio, onExit, bot = false, record = tr
   function play(n, d = diff) {
     cur = n; diff = d; ch = chart(n); low = ch.low; targets = thin(ch.notes, TUNE.gap[diff]); state = 'play'; pick(false); document.body.classList.remove('over');
     songT = -Math.max(2.4, ch.meter * ch.beat + 0.5); t0 = null; ni = ai = ti = 0; beatI = -99; pulse = flare = 0; score = combo = bestCombo = hits = perfects = misses = stars = 0;
-    const used = new Set(ch.notes.map((x) => x.pad)); for (const p of pads) { p.on = used.has(p.idx) ? 0.32 : 0; p.u.uStars.value = 0; p.flash = p.bad = 0; }
-    label = `♪ ${ch.name} · 0/${targets.length}`; msg(ch.name, true); hud(true);
+    for (const p of pads) { p.on = 0; p.u.uStars.value = 0; p.flash = p.bad = 0; } // only the doors you are asked to tap light up
+    label = `♪ ${ch.name} · 0/${targets.length}`; msg(`${ch.name} — tap each door as it lights up`, true); hud(true);
   }
   function hit(nt, p, off) {
     const perfect = Math.abs(off) <= TUNE.perfect; nt.j = 1; hits++; perfects += perfect; combo++; bestCombo = Math.max(bestCombo, combo);
-    score += (perfect ? 100 : 60) * Math.min(4, 1 + Math.floor(combo / 10)); fx.burst(p.x, p.y, 0.6, perfect ? 26 : 12, perfect ? 4 : 2.5, [p.col, 0xffffff, 0xffe9a0], 0.9, 1, 1.5);
+    p.pop = 0.001; score += (perfect ? 100 : 60) * Math.min(4, 1 + Math.floor(combo / 10)); fx.burst(p.x, p.y, 0.6, perfect ? 26 : 12, perfect ? 4 : 2.5, [p.col, 0xffffff, 0xffe9a0], 0.9, 1, 1.5);
     pop(p, perfect ? 'Perfect!' : 'Good', perfect); if (combo === TUNE.dance) msg('The friends are dancing!'); else if (combo > 0 && combo % 25 === 0) msg(`${combo} in a row!`);
   }
-  function miss(nt) { nt.j = 2; misses++; combo = 0; pads[nt.pad].bad = 1; snd(nt.midi, 0, 1, 0.05); }
+  function miss(nt) { nt.j = 2; misses++; combo = 0; pads[nt.pad].bad = 1; pop(pads[nt.pad], 'Miss'); snd(nt.midi, 0, 1, 0.05); }
   function judge(idx) {
     for (let i = ti; i < targets.length; i++) {
       const nt = targets[i], off = songT - nt.t; if (off < -TUNE.good) break;
@@ -164,7 +192,7 @@ export function createCarol({ host, dom, audio, onExit, bot = false, record = tr
   }
   function spark(nt, k) { // a spark arcs out from the roof star and down onto its door
     const p = pads[nt.pad], a = 1 - k, x = 2 * a * k * p.x * 0.55 + k * k * p.x, y = a * a * 17.8 + 2 * a * k * 15 + k * k * p.y, z = a * a * 0.9 + 2 * a * k * 7 + k * k * 0.6;
-    fx.emit(x, y, z, rnd(-0.25, 0.25), rnd(-0.25, 0.25), rnd(-0.2, 0.2), p.col, 0.5, 1.1, 0); fx.emit(x, y, z, 0, 0, 0, 0xffffff, 0.07, 2.4, 0);
+    fx.emit(x, y, z, rnd(-0.3, 0.3), rnd(-0.3, 0.3), rnd(-0.2, 0.2), p.col, 0.7, 2.2, 0); fx.emit(x, y, z, 0, 0, 0, 0xffffff, 0.07, 4.5, 0);
   }
   function step(dt) {
     songT += dt; const a = mute ? null : audio.now(); if (a !== null) { if (t0 === null || Math.abs(a - t0 - songT) > 0.12) t0 = a - songT; else songT = a - t0; } // keep to the audio clock when it is running
@@ -174,11 +202,12 @@ export function createCarol({ host, dom, audio, onExit, bot = false, record = tr
       if (combo >= TUNE.dance) { const f = host.friends[((bi % 5) + 5) % 5], T = host.time(); if (T - f.userData.t0 > 1) f.userData.t0 = T; }
     }
     while (ai < ch.acc.length && ch.acc[ai].t < songT + 0.12) { const e = ch.acc[ai++]; snd(e.midi, e.t - songT, e.len * 1.3, e.vol * 1.25, 'vibe'); }
-    while (ni < ch.notes.length && ch.notes[ni].t < songT + 0.12) { const nt = ch.notes[ni++]; if (!nt.tg) { snd(nt.midi, nt.t - songT, Math.max(1, nt.d * 1.8), 0.15); pads[nt.pad].flash = Math.max(pads[nt.pad].flash, 0.45); } }
-    for (const p of pads) p.nr = 0;
-    for (let i = ti; i < targets.length; i++) {
-      const nt = targets[i]; if (nt.t - TUNE.lead > songT) break; if (nt.j) continue;
-      const k = clamp(1 - (nt.t - songT) / TUNE.lead), p = pads[nt.pad]; if (k < 1) spark(nt, k); if (p.nr < 4) p.u.uRings.value.setComponent(p.nr++, k);
+    while (ni < ch.notes.length && ch.notes[ni].t < songT + 0.12) { const nt = ch.notes[ni++]; if (!nt.tg) snd(nt.midi, nt.t - songT, Math.max(1, nt.d * 1.8), 0.15); } // the house plays these itself: no light, so a lit door always means "tap me"
+    const lead = TUNE.lead[diff]; for (const p of pads) { p.nr = 0; p.next = 0; }
+    for (let i = ti; i < targets.length; i++) { // the doors after the lit ones glow softly first, so you can see where the tune is going
+      const nt = targets[i], early = nt.t - lead - songT; if (early > TUNE.deck) break; if (nt.j) continue;
+      if (early > 0) { pads[nt.pad].next = Math.max(pads[nt.pad].next, 1 - early / TUNE.deck); continue; }
+      const k = clamp(1 - (nt.t - songT) / lead), p = pads[nt.pad]; if (k < 1) spark(nt, k); if (p.nr < 4) p.u.uRings.value.setComponent(p.nr++, k);
       if (bot && songT >= nt.t) tap(nt.pad); else if (songT > nt.t + TUNE.good) miss(nt);
     }
     for (const p of pads) for (let i = p.nr; i < 4; i++) p.u.uRings.value.setComponent(i, -1);
@@ -193,9 +222,10 @@ export function createCarol({ host, dom, audio, onExit, bot = false, record = tr
     if (state === 'play') step(dt); else if (state === 'over') flare += ((stars === 3 ? 1.3 + 0.3 * Math.sin(T * 2) : 0) - flare) * Math.min(1, dt * 1.5); else flare *= Math.exp(-dt * 2);
     pulse *= Math.exp(-dt * 6);
     for (const p of pads) {
-      p.flash *= Math.exp(-dt * 6); p.bad *= Math.exp(-dt * 5); p.u.uFlash.value = p.flash; p.u.uBad.value = p.bad;
+      p.flash *= Math.exp(-dt * 6); p.bad *= Math.exp(-dt * 5); if (p.pop > 0) p.pop = p.pop + dt / 0.35 > 1 ? 0 : p.pop + dt / 0.35; p.u.uPop.value = p.pop; p.u.uFlash.value = p.flash; p.u.uBad.value = p.bad; p.u.uNext.value = state === 'play' && p.nr === 0 ? p.next * (0.75 + 0.25 * Math.sin(T * 5)) : 0;
       p.u.uOn.value = state === 'menu' ? p.on * (0.6 + 0.35 * Math.sin(T * 2.4 + p.idx * 0.7) + (hoverI === p.idx ? 0.6 : 0)) : p.on * (1 + pulse * 0.5);
     }
+    trail();
     const playing = state === 'play', r = host.roof; r.uReveal.value += ((playing ? clamp(combo / Math.min(TUNE.full, Math.max(6, targets.length * 0.6))) : 1) - r.uReveal.value) * Math.min(1, dt * 8);
     r.uSize.value = host.roofSize * (1 + pulse * (playing ? 0.5 : 0)); host.aur.uGain.value = host.aurGain + flare * 2.4;
     hud();
