@@ -40,7 +40,7 @@ Except this calendar has a few extracurricular activities. Father Christmas need
 | 🪟 **Living windows** | Every door you open keeps playing a few seconds of its world, so the house front fills up with tiny moving scenes. |
 | 🛷 **Midnight Delivery** | Fly over a snowy village and drop presents down chimneys. Chase combos, conserve your magic, and beat your best delivery run. |
 | 🐒 **George Swings** | Hook fairy lights with tinsel, build momentum, and release at just the right moment. George supplies the enthusiasm; you supply the timing. |
-| 🎹 **Carol of the Doors** | Follow a carol on the glowing doors, choose gentle or full notes, or switch to free play and make the house your instrument. |
+| 🎹 **Carol of the Doors** | Follow a carol on the glowing doors: three beat dots count you in to each tap. Choose gentle or full notes, turn on **Listen first** to hear each phrase before you play it, or switch to free play and make the house your instrument. |
 | 🎶 **The Friends’ Concert** | Let the friends perform, tap the musicians for a reaction, and ask for another carol. The Huron Carol is always on the programme. |
 | 🏘 **My Village** | Every door opened in December brings a building for a snowy village of your own. Place and turn the pieces, keep good neighbours together for village cheer, watch villagers come out to walk, and plan a spot for tomorrow’s piece. |
 | 🎁 **Make it a gift** | Write a note behind any door, sign it, and send the calendar to someone. Each note waits until its day, then appears on a handwritten card when that door's world opens. The notes travel in the link itself, with no account and no server. |
@@ -65,7 +65,7 @@ Visiting outside December? The house and its activities are still worth a trip. 
 | Choose a game | Tap **✦ Play**, then pick a game; tap anywhere else to close the menu | **Esc** closes the menu |
 | Fly the sleigh | Move the mouse or drag to steer; click, quick-tap, or tap with a second finger to drop a present | **Arrow keys / WASD** steer; **Space / Enter** drops |
 | George Swings | Hold to hook; release to fling | Hold **Space / Enter / ↑**, then release |
-| Carol of the Doors | Select a carol, then tap the lit doors; try **Free play** | Door rows, bottom to top: **ZXCVBN**, **ASDFGH**, **QWERTY**, **123456** |
+| Carol of the Doors | Select a carol, then tap each lit door as its last beat dot goes out; try **Listen first** or **Free play** | Door rows, bottom to top: **ZXCVBN**, **ASDFGH**, **QWERTY**, **123456** |
 | The Friends’ Concert | Tap the players; choose **Another carol** | **Esc** returns home |
 | My Village | Tap a piece in the tray (or a building), then tap an empty square to build or move it; drag to look around; on a touch screen, pinch to zoom and twist two fingers to turn; **⟲ ⟳** turn the view; **Turn piece** and **Put away** act on the selected piece | **← →** turn the view; **R** turns the selected piece; **Esc** returns home |
 
@@ -150,7 +150,7 @@ For focused checks, these helpers are also available in the browser’s develope
 window.__test()        // Render all 24 scenes at several animation times
 window.__starTest()    // Check every door's star appears on screen and can be collected
 window.__dayPerf(10)   // Average cost of one frame of a door's world, post effects included
-window.__carolTest()   // Autoplay all 24 carols at both difficulties
+window.__carolTest()   // Autoplay all 24 carols at both difficulties and as lessons
 window.__bandTest()    // Check note timing across the 25-song concert programme
 window.__gameTest()    // Simulate a delivery run with the autopilot
 window.__swingTest()   // Simulate swinging runs across several seeded forests
