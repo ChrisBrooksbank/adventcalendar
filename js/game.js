@@ -259,8 +259,7 @@ export function createGame({ dom, audio, seed = 'tonight', getSeed, level = 'gen
     T = tPlay = dist = prevDist = boost = hurt = shake = slowmo = flare = cool = introT = endT = 0; v = 17*flight.speed; slow = 1; spin = 1;
     sx = vx = vy = tx = 0; sy = ty = 10; aimY = 0.25; magic = 100; score = combo = bestCombo = delivered = carols = tuneI = gateChain = starI = bumps = misses = 0; shown = -1;
     hinted = 0; feedbackUntil = 0; closest = null;
-    touches.clear(); steerId = null;
-    for (const k in keys) keys[k] = 0;
+    clearInput();
     tuneN = (seedN % 24) + 1; locked = prevLocked = null; ship.visible = true; ship.position.set(0, 10, 0); ship.rotation.set(0, 0, 0);
     dress(-30, 92); for (let i = 0; i < 6; i++) star(2.5 * Math.sin(i * 0.9), 10 + 0.6 * Math.sin(i * 1.3), 24 + i * 6);
     while (genZ < AHEAD) nextChunk();
@@ -345,7 +344,13 @@ export function createGame({ dom, audio, seed = 'tonight', getSeed, level = 'gen
 
   // ---------- input ----------
   const live = () => active && (state === 'play' || state === 'intro');
-  function setAbs(e) { tx = clamp(((e.clientX / innerWidth) * 2 - 1) * XR * 1.15, -XR, XR); ty = lerp(Y_HI, Y_LO, clamp((e.clientY / innerHeight - 0.14) / 0.72)); }
+  function setAbs(e) {
+    // Keep the centre sensitivity, tapering smoothly to full travel at the
+    // outermost pixel. A fixed 1.15 multiplier clipped the outer 6.5% per side.
+    const u = clamp(2*e.clientX/Math.max(1,innerWidth-1)-1, -1, 1);
+    tx = XR*u*(1 + 0.15*(1-u*u));
+    ty = lerp(Y_HI, Y_LO, clamp((e.clientY / innerHeight - 0.14) / 0.72));
+  }
   function onDown(e) {
     if (!live()) return; document.activeElement?.blur?.();
     if (e.pointerType === 'mouse') { setAbs(e); if (e.button === 0) drop(); return; }
@@ -369,8 +374,20 @@ export function createGame({ dom, audio, seed = 'tonight', getSeed, level = 'gen
     if (e.target instanceof HTMLButtonElement && (k === ' ' || k === 'enter')) return;
     if (k === ' ' || k === 'enter') { e.preventDefault(); if (!e.repeat) drop(); } else { keys[k] = 1; if (k.startsWith('arrow')) e.preventDefault(); }
   }
-  const noMenu = (e) => e.preventDefault(), onHide = () => { if (document.hidden) audio.wind(0); };
-  const LISTEN = [[dom, 'pointerdown', onDown], [dom, 'pointermove', onMove], [dom, 'pointerup', onUp], [dom, 'pointercancel', onUp], [dom, 'contextmenu', noMenu], [window, 'keydown', onKey], [window, 'keyup', onKey], [document, 'visibilitychange', onHide]];
+  function clearInput() {
+    touches.clear();
+    steerId = null;
+    for (const k in keys) keys[k] = 0;
+  }
+  const noMenu = e => e.preventDefault();
+  const onHide = () => { if (document.hidden) { clearInput(); audio.wind(0); } };
+  // Track movement over the HUD as well. Only the canvas starts a drop or drag.
+  const LISTEN = [
+    [dom, 'pointerdown', onDown], [window, 'pointermove', onMove],
+    [window, 'pointerup', onUp], [window, 'pointercancel', onUp],
+    [dom, 'contextmenu', noMenu], [window, 'keydown', onKey], [window, 'keyup', onKey],
+    [window, 'blur', clearInput], [document, 'visibilitychange', onHide],
+  ];
   function exit() { if (!active || exit.busy) return; exit.busy = true; onExit?.(); }
   function launch(nextLevel, training) {
     setLevel(nextLevel); practice = training;
@@ -531,10 +548,13 @@ export function createGame({ dom, audio, seed = 'tonight', getSeed, level = 'gen
     $('flight').close();
     document.body.classList.remove('delivery');
     practiceButton.hidden = changeButton.hidden = cue.hidden = true;
-    active = false; state = 'idle'; LISTEN.forEach(([t, ev, f]) => t.removeEventListener(ev, f)); touches.clear(); for (const k in keys) keys[k] = 0; audio.wind(0); dom.style.cursor = 'default'; document.body.classList.remove('over'); }
+    active = false; state = 'idle';
+    LISTEN.forEach(([t, ev, f]) => t.removeEventListener(ev, f));
+    clearInput(); audio.wind(0); dom.style.cursor = 'default'; document.body.classList.remove('over');
+  }
   function resize(a) { aspect = a; camera.aspect = a; camera.updateProjectionMatrix(); }
   return {
     scene, camera, start, stop, update, resize,
-    get stats() { return { state, level, practice, ready: !!locked, t: +tPlay.toFixed(1), dist: Math.round(dist), score, delivered, misses, bumps, bestCombo, carols, magic: Math.round(magic), v: +v.toFixed(1) }; },
+    get stats() { return { state, level, practice, x: sx, targetX: tx, ready: !!locked, t: +tPlay.toFixed(1), dist: Math.round(dist), score, delivered, misses, bumps, bestCombo, carols, magic: Math.round(magic), v: +v.toFixed(1) }; },
   };
 }

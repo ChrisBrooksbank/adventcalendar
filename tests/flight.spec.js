@@ -31,6 +31,36 @@ test('pick a flight, practise, switch level and return to the house', async ({pa
   expect(errors).toEqual([]);
 });
 
+test('mouse steering responds at both edges and over flight controls', async ({page}) => {
+  await page.setViewportSize({width:1280,height:720});
+  await page.goto('/?game&q=0&steps=1');
+  await page.click('#flight-practice');
+  // Freeze the automatic clock so each move gets exactly one steering step.
+  const move = async (x,y=360) => {
+    await page.mouse.move(x,y);
+    return page.evaluate(() => window.__gamePerf(1).stats);
+  };
+  const left = await move(0);
+  expect(left.targetX).toBe(-10);
+  expect(left.x).toBeLessThan(0);
+  expect((await move(65)).targetX).toBeGreaterThan(left.targetX);
+  const right = await move(1279);
+  expect(right.targetX).toBe(10);
+  expect((await move(1214)).targetX).toBeLessThan(right.targetX);
+
+  for (const [selector,sign] of [['#sound',1],['#g-quit',-1]]) {
+    await move(640);
+    const box = await page.locator(selector).boundingBox();
+    const x = box.x+box.width/2, y = box.y+box.height/2;
+    expect(await page.evaluate(([x,y])=>document.elementFromPoint(x,y).id,[x,y])).toBe(selector.slice(1));
+    expect((await move(x,y)).targetX*sign).toBeGreaterThan(9);
+  }
+  await page.keyboard.down('ArrowRight');
+  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  expect(Math.abs((await move(640)).targetX)).toBeLessThan(0.02);
+  await page.keyboard.up('ArrowRight');
+});
+
 test('flight speeds, green cues, unlimited practice, miss directions and records', async ({page}) => {
   await page.goto('/?q=0&steps=1&date=2026-12-14');
   await expect(page.locator('body')).toHaveClass(/ready/,{timeout:60000});
