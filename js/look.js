@@ -4,11 +4,15 @@
 import { THREE, clamp, rnd, setDetail, skyDome, U, SPARKLE, PX } from './kit.js';
 
 // ---------- quality ----------
-const qs = new URLSearchParams(location.search), qp = qs.get('q');
+export function qualityPreference() {
+  try { const q = localStorage.getItem('advent-quality'); return ['0','1','2'].includes(q) ? q : null; }
+  catch { return null; }
+}
+const qs = new URLSearchParams(location.search), qp = qs.get('q') ?? qualityPreference();
 const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const store = (() => { try { return sessionStorage; } catch { return null; } })(), LOST = 'advent-house-lost';
 const lost = +(store?.getItem(LOST) ?? 0); // GPU losses this visit: each one starts the house a tier lighter
-export const Q = { tier: qp !== null ? clamp(Math.round(+qp), 0, 2) : Math.max(0, (coarse || /Mobi|Android/i.test(navigator.userAgent) ? 1 : 2) - lost), fixed: qp !== null };
+export const Q = { tier: qp !== null ? clamp((Math.round(+qp) || 0) - (qs.has('q') ? 0 : lost), 0, 2) : Math.max(0, (coarse || /Mobi|Android/i.test(navigator.userAgent) ? 1 : 2) - lost), fixed: qp !== null };
 export const lostGL = () => { const n = lost + 1; try { store?.setItem(LOST, String(n)); } catch { /* private mode */ } return n; };
 setDetail(Q.tier === 2 ? 1.5 : 1);
 let R = null; export const initLook = (renderer) => {

@@ -4,6 +4,7 @@ import {
   THREE, TAU, PX, rnd, pick, clamp, lerp, easeOut, M, G, sph, box, cyl, cone, tor, mesh, grp, prism, star3d, halo,
   starfield, Particles, skyDome, aurora, moon, light, sleighTeam, present, GIFT, pineGeometry, mulberry, hash, groundTex,
 } from './kit.js';
+import { flights, records, missHint, chooseFlight } from './flight.js';
 import { tuneName } from './audio.js';
 
 // ---------- tuning ----------
@@ -76,10 +77,17 @@ function speedSnow(n = 1600) {
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.userData.u = mat.uniforms; return pts;
 }
 
-export function createGame({ dom, audio, seed = 'tonight', onExit, setPR, getPR, bot = false, adaptive = true, record = true }) {
+export function createGame({ dom, audio, seed = 'tonight', getSeed, level = 'gentle', practice = false, onExit, setPR, getPR, bot = false, adaptive = true, record = true }) {
   const $ = (id) => document.getElementById(id), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, coarse = matchMedia('(pointer: coarse)').matches;
   const ui = { score: $('g-score'), combo: $('g-combo'), magic: $('g-magic'), bar: $('g-bar'), tune: $('g-tune'), msg: $('g-msg'), pops: $('g-pops'), final: $('g-final'), stats: $('g-stats'), best: $('g-best') };
-  const seedN = hash(String(seed));
+  let seedN = hash(String(seed)), flight, radius;
+  const cue = $('flight-cue'), practiceButton = $('end-practice'), changeButton = $('flight-change');
+  let feedback = '', feedbackUntil = 0, closest = null, errorX = 0, errorZ = 0;
+  const setLevel = next => {
+    level = next;
+    flight = flights[level];
+    radius = HIT_R*flight.radius;
+  };
 
   // ---------- scene ----------
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, 0.1, 600);
@@ -95,12 +103,12 @@ export function createGame({ dom, audio, seed = 'tonight', onExit, setPR, getPR,
   // the sleigh
   const ship = grp(scene, 0, 10, 0), team = sleighTeam(3); team.rotation.y = Math.PI; ship.add(team);
   light(0xffd0a0, 34, 30, 0, -1.5, -2, ship); halo(0xffc070, 5, 0, 0.6, 0.4, ship, 0.25);
-  const aimOff = G(0xbfe0ff, 1.1, { o: 0.75, add: true }), aimOn = G(0xffd34d, 2.4, { o: 1, add: true });
+  const aimOff = G(0xbfe0ff, 1.1, { o: 0.75, add: true }), aimOn = G(0x12ff76, 1.35);
   const aim = mesh(tor(1.1, 0.07, 6, 40).rotateX(Math.PI / 2), aimOff, 0, 0, 0, scene); mesh(sph(0.14, 8, 6), aimOff, 0, 0, 0, aim);
   const presents = GIFT.map(([a, b]) => { const o = present(0.8, a, b); o.visible = false; scene.add(o); return { o, on: false }; });
 
   // ---------- pools ----------
-  const ringGeo = tor(0.8, 0.07, 6, 28).rotateX(Math.PI / 2), ringMat = G(0xffe9a0, 1.5, { o: 0.9, add: true }), ringMatOn = G(0xffd34d, 3, { o: 1, add: true });
+  const ringGeo = tor(0.8, 0.07, 6, 28).rotateX(Math.PI / 2), ringMat = G(0xffe9a0, 1.5, { o: 0.9, add: true }), ringMatOn = G(0x12ff76, 1.35);
   const beamGeo = cyl(0.42, 0.16, 9, 12, true).translate(0, 4.5, 0), beamMat = G(0xffd880, 1, { o: 0.075, add: true, side: THREE.DoubleSide });
   const houses = [];
   for (let i = 0; i < 56; i++) {
@@ -146,6 +154,7 @@ export function createGame({ dom, audio, seed = 'tonight', onExit, setPR, getPR,
   let sx = 0, sy = 10, vx = 0, vy = 0, tx = 0, ty = 10, aimY = 0.25, cool = 0, introT = 0, endT = 0, jing = 0;
   let magic = 100, score = 0, shown = -1, combo = 0, bestCombo = 0, delivered = 0, carols = 0, tuneN = 1, tuneI = 0, gateChain = 0, starI = 0, hinted = 0, bumps = 0, misses = 0;
   let locked = null, lockD = 0, prevLocked = null, steerId = null, emaDt = 1 / 60, slowT = 0, lastNow = 0, aspect = 1.6, lastHud = '';
+  setLevel(level);
   const rr = (a, b) => a + R() * (b - a), ri = (n) => Math.floor(R() * n), coin = (p = 0.5) => R() < p;
 
   // ---------- world building ----------
@@ -241,12 +250,16 @@ export function createGame({ dom, audio, seed = 'tonight', onExit, setPR, getPR,
     const len = CHUNKS[name](genZ, D) + GAP; dress(genZ, len, name !== 'lake'); genZ += len; lastChunk = name; chunkI++;
   }
   function reset() {
+    seed = getSeed?.() ?? seed;
+    seedN = hash(String(seed));
     houses.forEach((h) => h.on && freeHouse(h)); ents.forEach((e) => e.pool.put(e.o)); ents.length = obstacles.length = 0;
     for (const t of trees) { for (let i = 0; i < NT; i++) t.setMatrixAt(i, ZERO); t.instanceMatrix.needsUpdate = true; } for (let i = 0; i < NM; i++) mounds.setMatrixAt(i, ZERO); mounds.instanceMatrix.needsUpdate = true;
     presents.forEach((p) => { p.on = false; p.o.visible = false; }); fx.life.fill(0);
     R = mulberry(seedN); genZ = 62; chunkI = 0; lastChunk = ''; ti = mi = 0;
-    T = tPlay = dist = prevDist = boost = hurt = shake = slowmo = flare = cool = introT = endT = 0; v = 17; slow = 1; spin = 1;
+    T = tPlay = dist = prevDist = boost = hurt = shake = slowmo = flare = cool = introT = endT = 0; v = 17*flight.speed; slow = 1; spin = 1;
     sx = vx = vy = tx = 0; sy = ty = 10; aimY = 0.25; magic = 100; score = combo = bestCombo = delivered = carols = tuneI = gateChain = starI = bumps = misses = 0; shown = -1;
+    hinted = 0; feedbackUntil = 0; closest = null;
+    clearInput();
     tuneN = (seedN % 24) + 1; locked = prevLocked = null; ship.visible = true; ship.position.set(0, 10, 0); ship.rotation.set(0, 0, 0);
     dress(-30, 92); for (let i = 0; i < 6; i++) star(2.5 * Math.sin(i * 0.9), 10 + 0.6 * Math.sin(i * 1.3), 24 + i * 6);
     while (genZ < AHEAD) nextChunk();
@@ -264,15 +277,30 @@ export function createGame({ dom, audio, seed = 'tonight', onExit, setPR, getPR,
     const sc = Math.round(shown = shown < 0 ? score : shown + (score - shown) * 0.25 + Math.sign(score - shown) * 0.5 * (Math.abs(score - shown) > 0.5)), m = mult();
     const key = `${sc}|${m}|${tuneN}|${tuneI}`; ui.bar.style.transform = `scaleX(${(magic / 100).toFixed(3)})`;
     if (key === lastHud && !force) return; lastHud = key;
-    ui.score.textContent = sc.toLocaleString(); ui.combo.textContent = m > 1 ? `×${m}` : ''; ui.tune.textContent = `♪ ${tuneName(tuneN)} · ${tuneI}/${audio.tuneLen(tuneN)}`;
+    ui.score.textContent = sc.toLocaleString(); ui.combo.textContent = m > 1 ? `×${m}` : ''; ui.tune.textContent = (practice ? '∞ Practice' : flight.name) + ` · ♪ ${tuneName(tuneN)} · ${tuneI}/${audio.tuneLen(tuneN)}`;
   }
   function sparkle(x, y, z, n, speed, cols, size = 1.2, up = 2) { for (let i = 0; i < n; i++) { const a = rnd(TAU), s = speed * rnd(0.3, 1); fx.emit(x, y, z, Math.cos(a) * s, rnd(0.3, 1) * speed * up * 0.5, Math.sin(a) * s + v, pick(cols), rnd(0.5, 1.1), size * rnd(0.6, 1.2), 4); } }
 
   // ---------- actions ----------
   const fallT = (Y) => { const h = sy - 0.3 - Y; return h <= 0 ? 0 : (-DROP_V + Math.sqrt(DROP_V * DROP_V + 2 * GR * h)) / GR; };
+  function updateCue() {
+    const ready = locked && (practice || delivered < 3);
+    const text = state !== 'play' ? '' : ready ? 'DROP NOW!' : T < feedbackUntil ? feedback : '';
+    if (cue.textContent !== text) cue.textContent = text;
+    cue.hidden = !text;
+    cue.classList.toggle('ready', !!ready);
+  }
   function drop() {
     if (state !== 'play' || cool > 0) return; const p = presents.find((q) => !q.on); if (!p) return;
-    cool = 0.24; p.on = true; p.h = null; p.x = sx; p.y = sy - 0.3; p.z = 0; p.vx = vx * PVX; p.vy = -DROP_V;
+    cool = 0.24; p.on = true; p.h = null; p.x = sx; p.y = sy - 0.3; p.z = 0; p.vx = vx * PVX * flight.drift; p.vy = -DROP_V;
+    p.hint = closest ? missHint(errorX,errorZ) : 'Aim for a glowing chimney';
+    p.guide = locked && flight.assist ? locked : null;
+    if (p.guide) {
+      p.flightTime = fallT(locked.cy);
+      p.elapsed = 0; p.x0 = sx; p.error = lockD;
+    }
+    locked = null;
+    feedbackUntil = 0; updateCue();
     p.o.visible = true; p.o.scale.setScalar(1); p.o.position.set(p.x, p.y, p.z); audio.twinkle(0);
   }
   function deliver(h, d) {
@@ -288,10 +316,12 @@ export function createGame({ dom, audio, seed = 'tonight', onExit, setPR, getPR,
   }
   function miss(p, y) {
     p.on = false; p.o.visible = false; sparkle(p.x, y + 0.2, p.z, 16, 2.4, SNOW, 1); audio.pff(); misses++;
-    if (combo > 2) pop('streak lost'); combo = 0; magic -= 2;
+    if (combo > 2) pop('streak lost');
+    feedback = p.hint; feedbackUntil = T + 1.35;
+    combo = 0; if (!practice) magic -= 2*flight.drain;
   }
   function bump() {
-    hurt = 1.7; magic -= 16; combo = 0; gateChain = 0; slow = 0.5; boost = 0; bumps++; audio.thud(); msg('Oof!'); if (navigator.vibrate) navigator.vibrate(60);
+    hurt = 1.7; if (!practice) magic -= 16*flight.drain; combo = 0; gateChain = 0; slow = 0.5; boost = 0; bumps++; audio.thud(); msg('Oof!'); if (navigator.vibrate) navigator.vibrate(60);
     if (!reduced) { shake = 1; spin = 0; } fx.burst(sx, sy + 0.5, -3, 70, 7, SNOW, 1.1, 1.3, 3);
   }
   function passGate(e) {
@@ -303,9 +333,9 @@ export function createGame({ dom, audio, seed = 'tonight', onExit, setPR, getPR,
   }
   function over() {
     state = 'over'; ship.visible = false; audio.wind(0); audio.fanfare();
-    let best = 0, night = 0; try { best = +localStorage.getItem('advent-md-best') || 0; night = +localStorage.getItem('advent-md-' + seed) || 0; } catch { /* storage unavailable */ }
+    const {best,night} = records(level,seed,record && !practice ? score : 0);
+    changeButton.hidden = false;
     const isBest = score > best && score > 0;
-    if (record) try { if (score > best) localStorage.setItem('advent-md-best', score); if (score > night) localStorage.setItem('advent-md-' + seed, score); } catch { /* ignore */ }
     ui.final.textContent = score.toLocaleString();
     ui.stats.textContent = `${delivered} present${delivered === 1 ? '' : 's'} delivered · best streak ${bestCombo}` + (carols ? ` · ${carols} carol${carols > 1 ? 's' : ''} played` : '');
     ui.best.textContent = isBest ? '★ A new best! ★' : `Tonight’s best ${Math.max(night, score).toLocaleString()} · all-time best ${Math.max(best, score).toLocaleString()}`;
@@ -314,7 +344,13 @@ export function createGame({ dom, audio, seed = 'tonight', onExit, setPR, getPR,
 
   // ---------- input ----------
   const live = () => active && (state === 'play' || state === 'intro');
-  function setAbs(e) { tx = clamp(((e.clientX / innerWidth) * 2 - 1) * XR * 1.15, -XR, XR); ty = lerp(Y_HI, Y_LO, clamp((e.clientY / innerHeight - 0.14) / 0.72)); }
+  function setAbs(e) {
+    // Keep the centre sensitivity, tapering smoothly to full travel at the
+    // outermost pixel. A fixed 1.15 multiplier clipped the outer 6.5% per side.
+    const u = clamp(2*e.clientX/Math.max(1,innerWidth-1)-1, -1, 1);
+    tx = XR*u*(1 + 0.15*(1-u*u));
+    ty = lerp(Y_HI, Y_LO, clamp((e.clientY / innerHeight - 0.14) / 0.72));
+  }
   function onDown(e) {
     if (!live()) return; document.activeElement?.blur?.();
     if (e.pointerType === 'mouse') { setAbs(e); if (e.button === 0) drop(); return; }
@@ -331,16 +367,47 @@ export function createGame({ dom, audio, seed = 'tonight', onExit, setPR, getPR,
     if (live() && e.type === 'pointerup' && !t.tapped && t.moved < 18 && performance.now() - t.t < 280) drop(); // a quick tap
   }
   function onKey(e) {
-    if (!active) return; const k = e.key.toLowerCase();
+    if (!active || state === 'choose') return; const k = e.key.toLowerCase();
     if (e.type === 'keyup') { keys[k] = 0; return; }
     if (k === 'escape') { exit(); return; }
     if (!live()) return;
+    if (e.target instanceof HTMLButtonElement && (k === ' ' || k === 'enter')) return;
     if (k === ' ' || k === 'enter') { e.preventDefault(); if (!e.repeat) drop(); } else { keys[k] = 1; if (k.startsWith('arrow')) e.preventDefault(); }
   }
-  const noMenu = (e) => e.preventDefault(), onHide = () => { if (document.hidden) audio.wind(0); };
-  const LISTEN = [[dom, 'pointerdown', onDown], [dom, 'pointermove', onMove], [dom, 'pointerup', onUp], [dom, 'pointercancel', onUp], [dom, 'contextmenu', noMenu], [window, 'keydown', onKey], [window, 'keyup', onKey], [document, 'visibilitychange', onHide]];
+  function clearInput() {
+    touches.clear();
+    steerId = null;
+    for (const k in keys) keys[k] = 0;
+  }
+  const noMenu = e => e.preventDefault();
+  const onHide = () => { if (document.hidden) { clearInput(); audio.wind(0); } };
+  // Track movement over the HUD as well. Only the canvas starts a drop or drag.
+  const LISTEN = [
+    [dom, 'pointerdown', onDown], [window, 'pointermove', onMove],
+    [window, 'pointerup', onUp], [window, 'pointercancel', onUp],
+    [dom, 'contextmenu', noMenu], [window, 'keydown', onKey], [window, 'keyup', onKey],
+    [window, 'blur', clearInput], [document, 'visibilitychange', onHide],
+  ];
   function exit() { if (!active || exit.busy) return; exit.busy = true; onExit?.(); }
-  function bind() { $('g-quit').onclick = exit; $('g-home').onclick = exit; $('g-again').onclick = () => { if (state === 'over') { reset(); begin(); } }; $('g-name').textContent = 'Midnight Delivery'; $('g-again').textContent = 'Fly again'; }
+  function launch(nextLevel, training) {
+    setLevel(nextLevel); practice = training;
+    document.activeElement?.blur?.();
+    practiceButton.hidden = !practice; changeButton.hidden = true;
+    $('g-name').textContent = 'Midnight Delivery · ' + flight.name;
+    audio.unlock?.(); reset(); begin();
+  }
+  function choose() {
+    state = 'choose'; exit.busy = false; audio.wind(0);
+    practiceButton.hidden = changeButton.hidden = cue.hidden = true;
+    chooseFlight(getSeed?.() ?? seed, coarse, launch, exit);
+  }
+  function bind() {
+    $('g-quit').onclick = exit;
+    $('g-home').onclick = exit;
+    $('g-again').onclick = () => { if (state === 'over') launch(level,false); };
+    $('g-again').textContent = 'Fly again';
+    practiceButton.onclick = changeButton.onclick = choose;
+  }
 
   // the autopilot used for testing and tuning: lines up on the next sleepy chimney and drops when the ring locks
   function botStep() {
@@ -362,6 +429,7 @@ export function createGame({ dom, audio, seed = 'tonight', onExit, setPR, getPR,
 
   // ---------- frame ----------
   function update(dt) {
+    if (state === 'choose') return;
     if (adaptive && setPR) { // drop the resolution a notch if this device can't hold a smooth frame rate (ignoring hitches and throttled tabs)
       const now = performance.now(), raw = (now - lastNow) / 1000; lastNow = now;
       if (raw < 0.2) { emaDt = lerp(emaDt, raw, 0.04); slowT = emaDt > 0.027 ? slowT + raw : Math.min(slowT, 0); if (slowT > 2.5 && getPR() > 1) { setPR(Math.max(1, getPR() - 0.5)); slowT = -4; } }
@@ -373,39 +441,60 @@ export function createGame({ dom, audio, seed = 'tonight', onExit, setPR, getPR,
       const kx = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0), ky = (keys.arrowup || keys.w ? 1 : 0) - (keys.arrowdown || keys.s ? 1 : 0);
       tx = clamp(tx + kx * 26 * dt, -XR, XR); ty = clamp(ty + ky * 14 * dt, Y_LO, Y_HI);
       const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; // a weighty, slightly springy sleigh
-      for (let i = 0; i < n; i++) { vx += ((tx - sx) * 42 - vx * 11.5) * h; vy += ((ty - sy) * 34 - vy * 10.5) * h; sx += vx * h; sy += vy * h; }
+      const response = flight.response;
+      for (let i = 0; i < n; i++) {
+        vx += ((tx - sx) * 42 * response - vx * 11.5) * response * h;
+        vy += ((ty - sy) * 34 * response - vy * 10.5) * response * h;
+        sx += vx*h; sy += vy*h;
+      }
       if (state === 'intro') { if ((introT += dt) > 2.4) state = 'play'; } else tPlay += dt;
       slow = Math.min(1, slow + dt * 0.45); boost = Math.max(0, boost - dt * 2.6);
-      v = (17 + 12 * (1 - Math.exp(-tPlay / 150))) * slow + boost;
-      if (state === 'play' && dist > 55) { magic -= (2.4 + tPlay * 0.018 + 0.9 * (tPlay / 100) ** 2) * dt; if (magic <= 0) { magic = 0; finish(); } }
+      v = (17 + 12 * (1 - Math.exp(-tPlay / 150))) * flight.speed * slow + boost;
+      if (!practice && state === 'play' && dist > 55) { magic -= flight.drain * (2.4 + tPlay * 0.018 + 0.9 * (tPlay / 100) ** 2) * dt; if (magic <= 0) { magic = 0; finish(); } }
     } else if (state === 'ending') {
       endT += dt; v = lerp(v, 9, dt * 1.5); vx *= 0.9; sy += (1.5 + endT * 3.2) * dt; ship.position.z -= (8 + endT * 36) * dt; if (endT > 2.7) over();
     } else v = lerp(v, 4, dt);
     dist += v * dt; world.position.z = dist; while (genZ < dist + AHEAD) nextChunk();
 
     // houses: light up, pulse their beacons, and find the chimney the next present would land in
-    locked = null; let aimT = 0.25, near = -1e9;
+    locked = closest = null; let aimT = 0.25, near = -1e9, nearest = Infinity;
     for (const h of houses) {
       if (!h.on) continue; if (dist - h.wz > BEHIND) { freeHouse(h); continue; }
       if (h.done && h.k < 1) { h.k = Math.min(1, h.k + dt * 4); h.wm.color.lerpColors(DARK, LIT, easeOut(h.k)); }
       if (!h.target || h.done) continue; const cr = dist - h.cwz; h.ring.scale.setScalar(1 + 0.14 * Math.sin(T * 5 + h.wz)); h.ring.position.y = 0.5 + 0.12 * Math.sin(T * 3 + h.wz); h.beacon.scale.y = clamp((-cr - 14) / 30, 0.001, 1);
-      if (!playing || cr < -55 || cr > 3) continue;
-      const t = fallT(h.cy), d = Math.hypot(h.cxw - (sx + vx * PVX * t), cr + (v + DROP_FWD) * t);
-      if (d < HIT_R * 0.9 && (!locked || d < lockD)) { locked = h; lockD = d; }
-      if (cr < -1 && cr > near) { near = cr; aimT = h.cy; if (!hinted && cr > -70) { hinted = 1; msg(coarse ? 'Tap to drop a present down the glowing chimney' : 'Click (or press space) to drop a present down the glowing chimney', true); } }
+      if (!playing || cr < -55 || cr > 12) continue;
+      const t = fallT(h.cy), dx = h.cxw-(sx+vx*PVX*flight.drift*t), dz = cr+(v+DROP_FWD)*t;
+      const d = Math.hypot(dx,dz);
+      if (d < nearest) { closest = h; nearest = d; errorX = dx; errorZ = dz; }
+      if (state === 'play' && cool <= 0 && d < radius*0.9 && (!locked || d < lockD)
+          && !presents.some(p => p.on && p.guide === h)) {
+        locked = h; lockD = d;
+      }
+      if (cr < -1 && cr > near) { near = cr; aimT = h.cy; if (!hinted && cr > -45) { hinted = 1; msg(coarse ? 'Tap when the ring turns green' : 'Click or press Space when the ring turns green', true); } }
     }
     if (locked !== prevLocked) { if (prevLocked) prevLocked.ring.material = ringMat; if (locked) locked.ring.material = ringMatOn; prevLocked = locked; }
-    aimY += (aimT - aimY) * Math.min(1, dt * 9); const at = fallT(aimY);
-    aim.visible = playing; aim.position.set(sx + vx * PVX * at, aimY + 0.12, -(v + DROP_FWD) * at); aim.material = aim.children[0].material = locked ? aimOn : aimOff; aim.scale.setScalar(locked ? 1.15 + 0.1 * Math.sin(T * 18) : 1);
+    aimY += (aimT - aimY) * Math.min(1, dt * 9); const at = fallT(locked?.cy ?? aimY);
+    aim.visible = playing;
+    aim.position.set(sx + vx * PVX * flight.drift * at, (locked?.cy ?? aimY) + 0.12, -(v + DROP_FWD) * at);
+    aim.material = aim.children[0].material = locked ? aimOn : aimOff;
+    aim.scale.setScalar(locked ? 1.25 + (reduced ? 0 : 0.1 * Math.sin(T * 18)) : 1);
 
     // presents in flight
     for (const p of presents) {
       if (!p.on) continue;
       if (p.h) { const k = Math.min(1, (p.t += dt / 0.15)), h = p.h; p.o.position.set(lerp(p.x, h.cxw, k), lerp(p.y, h.cy - 0.5, k), lerp(p.z, dist - h.cwz, k)); p.o.scale.setScalar(1 - 0.75 * k); if (k >= 1) { p.on = false; p.o.visible = false; } continue; }
       const py = p.y, px = p.x, pz = p.z; p.y += p.vy * dt - 0.5 * GR * dt * dt; p.vy -= GR * dt; p.x += p.vx * dt; p.z -= DROP_FWD * dt; p.o.rotation.x += dt * 5; p.o.rotation.z += dt * 3.1;
+      // Bend assisted parcels towards the selected chimney, preserving
+      // the unassisted error for perfect-drop scoring.
+      if (p.guide && !p.guide.done) {
+        const k = clamp((p.elapsed += dt)/p.flightTime);
+        const pull = flight.assist*k*k;
+        p.x = lerp(p.x0+p.vx*p.elapsed,p.guide.cxw,pull);
+        p.z = lerp(-DROP_FWD*p.elapsed,dist-p.guide.cwz,pull);
+      }
       for (const h of houses) {
         if (!h.on) continue; const cr = dist - h.cwz; if (cr < -14 || cr > 14) continue;
-        if (h.target && !h.done && py > h.cy && p.y <= h.cy) { const f = (py - h.cy) / (py - p.y), d = Math.hypot(h.cxw - lerp(px, p.x, f), lerp(prevDist - h.cwz, cr, f) - lerp(pz, p.z, f)); if (d < HIT_R) { p.h = h; p.t = 0; deliver(h, d); break; } }
+        if (h.target && !h.done && py > h.cy && p.y <= h.cy) { const f = (py - h.cy) / (py - p.y), d = Math.hypot(h.cxw - lerp(px, p.x, f), lerp(prevDist - h.cwz, cr, f) - lerp(pz, p.z, f)); if (d < radius) { p.h = h; p.t = 0; deliver(h, p.guide === h ? p.error : d); break; } }
         if (p.y < h.top && Math.abs(h.x - p.x) < h.rad && Math.abs(dist - h.wz - p.z) < h.rad) { miss(p, h.top); break; }
       }
       if (p.on && !p.h) { if (p.y <= 0.25) miss(p, 0.25); else p.o.position.set(p.x, p.y, p.z); }
@@ -441,15 +530,31 @@ export function createGame({ dom, audio, seed = 'tonight', onExit, setPR, getPR,
     gtex.offset.y = (dist / (440 / 14)) % 1; snow.userData.u.uTime.value = T; snow.userData.u.uDist.value = dist % 120;
     sky.userData.tick(T); aur.userData.tick(T); aur.material.uniforms.uGain.value = 0.9 + flare * 1.8; fx.update(dt);
     if (playing && (jing -= dt) < 0) { jing = 0.36 * (17 / Math.max(12, v)); audio.jingle(0.016); audio.wind(clamp(0.35 + (v - 17) / 20 + Math.abs(vx) / 40)); }
-    ui.magic.classList.toggle('low', magic < 25 && state === 'play'); hud();
+    ui.magic.classList.toggle('low', magic < 25 && state === 'play'); hud(); updateCue();
   }
 
-  function begin() { state = 'intro'; exit.busy = false; msg(coarse ? 'Drag to steer the sleigh' : 'Move the mouse to steer the sleigh', true); audio.bells(); }
-  function start() { if (active) return; active = true; LISTEN.forEach(([t, ev, f]) => t.addEventListener(ev, f, { passive: false })); dom.style.cursor = 'crosshair'; bind(); reset(); begin(); }
-  function stop() { active = false; state = 'idle'; LISTEN.forEach(([t, ev, f]) => t.removeEventListener(ev, f)); touches.clear(); for (const k in keys) keys[k] = 0; audio.wind(0); dom.style.cursor = 'default'; document.body.classList.remove('over'); }
+  function begin() { state = 'intro'; exit.busy = false; msg(coarse ? 'Drag to steer the sleigh' : 'Steer with the mouse or arrow keys', true); audio.bells(); }
+  function start() {
+    if (active) return;
+    active = true;
+    LISTEN.forEach(([t, ev, f]) => t.addEventListener(ev, f, { passive: false }));
+    dom.style.cursor = 'crosshair';
+    document.body.classList.add('delivery');
+    bind();
+    if (bot) launch(level,practice);
+    else { reset(); camera.lookAt(0,8,-18); choose(); }
+  }
+  function stop() {
+    $('flight').close();
+    document.body.classList.remove('delivery');
+    practiceButton.hidden = changeButton.hidden = cue.hidden = true;
+    active = false; state = 'idle';
+    LISTEN.forEach(([t, ev, f]) => t.removeEventListener(ev, f));
+    clearInput(); audio.wind(0); dom.style.cursor = 'default'; document.body.classList.remove('over');
+  }
   function resize(a) { aspect = a; camera.aspect = a; camera.updateProjectionMatrix(); }
   return {
     scene, camera, start, stop, update, resize,
-    get stats() { return { state, t: +tPlay.toFixed(1), dist: Math.round(dist), score, delivered, misses, bumps, bestCombo, carols, magic: Math.round(magic), v: +v.toFixed(1) }; },
+    get stats() { return { state, level, practice, x: sx, targetX: tx, ready: !!locked, t: +tPlay.toFixed(1), dist: Math.round(dist), score, delivered, misses, bumps, bestCombo, carols, magic: Math.round(magic), v: +v.toFixed(1) }; },
   };
 }

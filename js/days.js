@@ -9,6 +9,7 @@ export const DAYS = [...DAYS_A, ...DAYS_B];
 
 // opts.found: this door's star is already in the sky
 export function makeDay(n, aspect = 1.6, opts = {}) {
+  const matchMediaReduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const def = DAYS[n - 1], scene = new THREE.Scene(), g = new THREE.Group(); scene.add(g);
   const sky = def.sky ?? [0x060c2c, 0x243a78];
   scene.add(skyDome(sky[0], sky[1]));
@@ -32,6 +33,7 @@ export function makeDay(n, aspect = 1.6, opts = {}) {
   const look = new THREE.Vector3(...def.look), base = new THREE.Vector3(...def.cam).sub(look), v = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), qa = new THREE.Quaternion();
   const pokes = [], ray = new THREE.Raycaster(), groundish = new THREE.Sphere();
   function poseAt(t, out, mx = 0, my = 0) {
+    if (matchMediaReduced) { t = 6; mx = my = 0; }
     const portrait = clamp(1.25 / camera.aspect, 1, 2.2), zoom = (1 + 0.45 * (1 - easeOut(clamp(t / 5)))) * portrait;
     v.copy(base).multiplyScalar(zoom).applyAxisAngle(Y, Math.sin(t * 0.13) * (def.orbit ?? 0.14) - mx * 0.22);
     out.copy(look).add(v); out.y += my * 0.6 + Math.sin(t * 0.21) * 0.12; return out;

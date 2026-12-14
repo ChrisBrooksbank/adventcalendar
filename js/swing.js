@@ -40,10 +40,10 @@ function sideSnow(n = 1500) {
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.userData.u = mat.uniforms; return pts;
 }
 
-export function createSwing({ dom, audio, seed = 'tonight', onExit, setPR, getPR, bot = false, adaptive = true, record = true }) {
+export function createSwing({ dom, audio, seed = 'tonight', getSeed, onExit, setPR, getPR, bot = false, adaptive = true, record = true }) {
   const $ = (id) => document.getElementById(id), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, coarse = matchMedia('(pointer: coarse)').matches;
   const ui = { score: $('g-score'), combo: $('g-combo'), tune: $('g-tune'), msg: $('g-msg'), pops: $('g-pops'), final: $('g-final'), stats: $('g-stats'), best: $('g-best') };
-  const seedN = hash('swing' + seed);
+  let seedN = hash('swing' + seed);
 
   // ---------- scene ----------
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.1, 600), far = grp(scene);
@@ -158,6 +158,8 @@ export function createSwing({ dom, audio, seed = 'tonight', onExit, setPR, getPR
     CHUNKS[name](D); lastChunk = name; chunkI++; dress(ex + 34);
   }
   function reset() {
+    seed = getSeed?.() ?? seed;
+    seedN = hash('swing' + seed);
     ents.forEach((e) => e.pool.put(e.o)); stars.forEach((s) => starPool.put(s.o)); bouncers.forEach((b) => b.pool?.put(b.o)); falling.forEach((f) => icePool.put(f.o));
     pts.forEach((p) => { if (p.o && !p.dead) icePool.put(p.o); }); pts.length = ents.length = stars.length = bouncers.length = falling.length = 0;
     for (const t of trees) { for (let i = 0; i < NT; i++) t.setMatrixAt(i, ZERO); t.instanceMatrix.needsUpdate = true; }

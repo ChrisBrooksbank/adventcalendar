@@ -130,17 +130,26 @@ export function createEngine(ctx, { clip = true, reverb = true, lite = false } =
 
   return {
     lead: LEAD,
+    levels(song, effects) {
+      for (const channel of [music, sfx, amb])
+        channel.gain.setTargetAtTime(0.5 * (channel === music ? song : effects), ctx.currentTime, 0.015);
+    },
     mute(on) { out.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, 0.015); }, // a quick fade, never a click
     // A door's carol phrase: the melody on the music box, leaning on the beat, over a warm bass and harmony.
-    tune(n) {
+    tune(n, festive = false) {
       const [, base, beat, seq] = TUNES[n - 1], [meter, pickup, minor] = SONGS[n - 1], ev = [], t0 = 0.08; let b = 0;
       for (const s of seq.split(' ')) { const [st, d] = s.split(':').map(Number); ev.push({ b, d, st }); b += d; }
       ev.forEach((e, i) => {
         const k = e.b - pickup, on = Math.abs(k - Math.round(k)) < 1e-6, down = on && k >= 0 && Math.round(k) % meter === 0, last = i === ev.length - 1, t = t0 + e.b * beat;
         box(base + e.st, t + (i ? rnd(-0.007, 0.007) : 0), Math.max(1.2, e.d * beat * 1.9) + (last ? 1 : 0), 0.2 * (down ? 1.08 : on ? 0.96 : 0.84) * rnd(0.95, 1.05));
+        if (festive && on) {
+          vibe(base + e.st - 12, t, e.d * beat * 1.8, 0.09, -0.4);
+          glock(base + e.st + 12, t + 0.03, 1.6, 0.045, 0.4);
+          if (down) sleigh(t, 0.035, 0, music);
+        }
         if (last) glock(base + e.st + 12, t + 0.02, 1.8, 0.03);
       });
-      for (const a of harmonise(ev, meter, pickup, minor, beat, base, b, false)) vibe(a.midi, t0 + a.t + rnd(0, 0.008), a.len * 1.3, a.vol * 1.25);
+      for (const a of harmonise(ev, meter, pickup, minor, beat, base, b, festive)) vibe(a.midi, t0 + a.t + rnd(0, 0.008), a.len * 1.3, a.vol * 1.25);
     },
     chime(i = 0) { const m = 79 + SCALE[Math.abs(i) % SCALE.length]; box(m, 0, 1.8, 0.14); glock(m + 12, 0.01, 1.2, 0.03); },
     locked() { vibe(72, 0, 0.5, 0.085); vibe(67, 0.12, 0.7, 0.085); tone({ f0: 170, f1: 110, len: 0.09, vol: 0.1 }); },
@@ -201,21 +210,33 @@ export function createEngine(ctx, { clip = true, reverb = true, lite = false } =
 const TRIM = 1.5, SLEIGH = 11, WIND = 0.065; // levels, set by measuring in sound-test.html
 
 // ---------- the one the house plays through ----------
-let ctx, eng, enabled = true;
+let ctx, eng, enabled = true, song = 1, effects = 1;
+try {
+  const p = JSON.parse(localStorage.getItem('advent-audio'));
+  enabled = p?.enabled !== false;
+  if (Number.isFinite(p?.song)) song = clamp(p.song,0,1);
+  if (Number.isFinite(p?.effects)) effects = clamp(p.effects,0,1);
+} catch { /* optional preferences */ }
+function persist() {
+  try { localStorage.setItem('advent-audio',JSON.stringify({ enabled, song, effects })); } catch { /* session only */ }
+}
 const LITE = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('litesound');
 function init() {
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
     // phones get bigger audio buffers (latencyHint 'playback'): a little more delay, which the games already allow for, but no dropouts
     try { ctx = new AC(LITE ? { latencyHint: 'playback' } : undefined); } catch { ctx = new AC(); }
-    eng = createEngine(ctx, { lite: LITE });
+    eng = createEngine(ctx, { lite: LITE }); eng.levels(song, effects); eng.mute(!enabled);
   }
   if (ctx.state === 'suspended') ctx.resume();
   return true;
 }
 export const audio = {
   get on() { return enabled; },
-  toggle() { enabled = !enabled; if (eng) { eng.mute(!enabled); if (!enabled) eng.wind(0); } return enabled; },
+  get song() { return song; },
+  get effects() { return effects; },
+  levels(m, e) { song = m; effects = e; eng?.levels(m,e); persist(); },
+  toggle() { enabled = !enabled; persist(); if (eng) { eng.mute(!enabled); if (!enabled) eng.wind(0); } return enabled; },
   unlock() { init(); },
   tuneLen: (n) => MELODY[n - 1].length,
   now() { return enabled && ctx && ctx.state === 'running' ? ctx.currentTime : null; }, // the audio clock, when there is one to keep time by

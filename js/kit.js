@@ -594,26 +594,69 @@ function hornGeo(pts, r0, r1) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals(); return geo;
 }
+// Comb ribbons down the rounded sides of the body. Each lock has a raised
+// centre, a shaded root and a curl at its tip. Both sides share one draw call.
+function highlandCoat(length, radius, cy) {
+  const pos = [], colours = [], faces = [], random = mulberry(731);
+  const rows = 9, width = 4;
+  for (const side of [-1,1]) for (let layer = 0; layer < 3; layer++) {
+    for (let i = 0; i < 38; i++) {
+      const x = (i + random()*0.7 - 18.85)*0.047;
+      const start = -0.06 + layer*0.59 + random()*0.19;
+      const end = 1.24 + layer*0.53 + random()*0.49;
+      const wave = random()*TAU, size = 0.034 + random()*0.025;
+      const colour = new THREE.Color().setHSL(0.066+0.021*random(),0.75,0.39+random()*0.13,THREE.SRGBColorSpace);
+      const base = pos.length/3;
+      for (let j = 0; j <= rows; j++) {
+        const t = j/rows, a = lerp(start,end,t), angle = Math.min(a,1.57);
+        const arc = Math.sin(t*Math.PI), bend = Math.sin(wave+t*6)*0.039*t;
+        for (let col = 0; col < width; col++) {
+          const s = col*2/(width-1)-1, ridge = 1-s*s;
+          const px = x + bend + s*size*(1-t**3) - t*0.055;
+          const cap = Math.max(0,Math.abs(px)-length/2);
+          const r = Math.sqrt(Math.max(0,radius*radius-cap*cap)) + 0.025
+            + (2-layer)*0.02 + arc*(ridge*0.03+0.035) + 0.025*Math.sin(t*9+wave);
+          const y = cy + r*Math.cos(angle) - Math.max(0,a-1.57)*0.44;
+          const z = side*(r*Math.sin(angle)+0.055*t**4);
+          pos.push(px,y,z);
+          const shade = (0.56+ridge*0.35+arc*0.2)*(1-layer*0.09);
+          colours.push(colour.r*shade,colour.g*shade,colour.b*shade);
+          if (j && col) {
+            const b = base+j*width+col;
+            faces.push(b-width-1,b-1,b,b-width-1,b,b-width);
+          }
+        }
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
+  geo.setIndex(faces);
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo,Object.assign(M(0xffffff,{side:THREE.DoubleSide,r:1}),{vertexColors:true}));
+}
+
 export function highlandCow() {
-  const g = new THREE.Group(), col = 0xb5601c, L = 1.15, r = 0.46, ht = 0.48, hs = 0.25, nl = 0.28, nk = 1.15, lw = 0.085, cy = ht + r;
+  const g = new THREE.Group(), col = 0xb5601c, L = 1.15, r = 0.46, ht = 0.48, hs = 0.31, nl = 0.28, nk = 1.15, lw = 0.085, cy = ht + r;
   const shade = (l) => M(new THREE.Color(col).offsetHSL(0, 0, l), { r: 1 });
   const c = shade(0), coats = [shade(-0.07), shade(-0.03), shade(0.03), shade(0.07)], dark = M(0x1c1410, { r: 0.6 });
   // barrel body with raised withers
   const body = mesh(new THREE.CapsuleGeometry(r, L, 8, 16), c, 0, cy, 0, g); body.rotation.z = Math.PI / 2; body.scale.x = 1.05;
   mesh(sph(r * 0.9, 14, 10), c, L * 0.32, cy + r * 0.22, 0, g).scale.set(1.15, 1, 0.98);
-  // long layered coat hanging down both flanks
-  for (const sz of [-1, 1]) for (let i = 0; i < 64; i++) {
-    const a = 0.35 + ((i % 8) + rnd()) * 0.25, x = lerp(-L / 2 - r * 0.6, L / 2 + r * 0.6, (Math.floor(i / 8) + rnd()) / 8), ex = Math.max(0, Math.abs(x) - L / 2), rr = Math.sqrt(r * r - ex * ex) * 0.97;
-    tuft(g, pick(coats), x, cy + rr * Math.cos(a), sz * rr * Math.sin(a), rnd(-0.25, 0.25), -Math.sin(a) - 0.5, sz * Math.max(0.12, Math.cos(a) * 0.8), r * rnd(0.7, 1.15), r * rnd(0.16, 0.23));
-  }
-  for (let i = -2; i <= 2; i++) tuft(g, pick(coats), L / 2 + r * 0.72, cy - r * 0.15, i * r * 0.24, 0.25, -1, i * 0.08, r * rnd(0.8, 1), r * 0.28); // brisket
+  g.add(highlandCoat(L,r,cy));
+  for (let i = -2; i <= 2; i++) tuft(g, pick(coats), L / 2 + r * 0.72, cy - r * 0.15, i * r * 0.24, 0.25, -1, i * 0.08, r * rnd(0.63, 0.84), r * 0.21); // brisket
   // sturdy legs with feathering and dark hooves
   const legs = [], ll = ht + r * 0.6;
   for (const sx of [1, -1]) for (const sz of [1, -1]) {
     const p = grp(g, sx * (L * 0.45 + r * 0.2), ll, sz * r * 0.55);
     mesh(cyl(lw * 1.7, lw * 1.05, ll * 0.6, 8), c, 0, -ll * 0.3, 0, p); mesh(cyl(lw, lw * 0.9, ll * 0.4, 8), coats[1], 0, -ll * 0.78, 0, p);
     mesh(cyl(lw, lw * 1.2, 0.08, 8), dark, 0, -ll + 0.04, 0, p);
-    for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.6; tuft(p, pick(coats), Math.cos(a) * lw * 0.9, -ll * 0.28, Math.sin(a) * lw * 0.9, Math.cos(a) * 0.15, -1, Math.sin(a) * 0.15, ll * 0.5, lw * 1.2); }
+    for (let i = 0; i < 12; i++) {
+      const a = i * TAU / 12 + 0.6;
+      tuft(p,coats[i%4],Math.cos(a)*lw*1.24,-ll*0.19,Math.sin(a)*lw*1.24,
+        Math.cos(a)*0.07,-1,Math.sin(a)*0.07,ll*(0.36+0.12*Math.sin(i*4)),lw*0.56);
+    }
     legs.push(p);
   }
   // tail with a switch
@@ -626,16 +669,29 @@ export function highlandCow() {
   const head = grp(neck, 0, nl, 0); head.rotation.z = nk - 0.2;
   mesh(sph(hs, 16, 12), c, hs * 0.35, 0, 0, head).scale.set(1.3, 1, 1);
   mesh(sph(hs * 0.72, 14, 10), coats[2], hs * 1.3, -hs * 0.22, 0, head).scale.set(1, 0.8, 0.95);
-  const nose = mesh(sph(hs * 0.5, 12, 9), M(0xd9a58a, { r: 0.6 }), hs * 1.78, -hs * 0.3, 0, head); nose.scale.set(0.55, 0.6, 1.05);
+  const nose = mesh(sph(hs * 0.58, 24, 16), M(0xffb799, { r: 0.54 }), hs * 1.78, -hs * 0.3, 0, head);
+  nose.scale.set(0.61,0.7,1.15);
+  const eyes = [], ears = [];
+  const smile = new THREE.CatmullRomCurve3([[-0.29,-0.49], [0,-0.58], [0.29,-0.49]].map(([z,y]) => new THREE.Vector3(hs*2.04,hs*y,hs*z)));
+  mesh(new THREE.TubeGeometry(smile,14,hs*0.022,6),dark,0,0,0,head);
   const hornM = M(0xffffff, { r: 0.45 }); hornM.vertexColors = true;
   for (const sz of [-1, 1]) {
-    mesh(sph(hs * 0.07, 6, 5), dark, hs * 2.03, -hs * 0.24, sz * hs * 0.2, head); // nostril
-    mesh(sph(hs * 0.13, 8, 6), M(0x0a0a0a, { r: 0.2 }), hs * 0.95, hs * 0.3, sz * hs * 0.8, head); // eye
+    const nostril = mesh(sph(hs*0.104,12,8),M(0x56251f),hs*2.093,-hs*0.21,sz*hs*0.26,head);
+    nostril.scale.set(0.45,0.9,1.12);
+    nostril.rotation.x = -sz*0.52;
+    const eye = grp(head,hs*1.02,hs*0.21,sz*hs*0.81);
+    eyes.push(eye);
+    mesh(sph(hs*0.215,14,10),coats[0],-hs*0.04,0,0,eye);
+    mesh(sph(hs*0.17,16,12),M(0x23130d,{r:0.24}),hs*0.065,0,sz*hs*0.07,eye);
+    mesh(sph(hs*0.04,8,6),G(0xfff2cc,0.85),hs*0.191,hs*0.06,sz*hs*0.157,eye);
     // ears sit low on the side of the head, below the horns, drooping a little
     const e = mesh(sph(hs * 0.45, 10, 8), c, -hs * 0.1, hs * 0.2, sz * hs * 1.25, head); e.scale.set(0.5, 0.35, 1); e.rotation.x = sz * 0.25;
+    ears.push(e);
+    const inside = mesh(sph(hs*0.33,12,8),M(0xd87f58),hs*0.36,0,0,e);
+    inside.scale.set(0.66,0.79,1.03);
     tuft(head, coats[3], -hs * 0.1, hs * 0.16, sz * hs * 1.2, 0, -0.5, sz, hs * 0.75, hs * 0.16);
     // horns grow from the poll, sweep out level, then curve forward and up to dark tips
-    mesh(hornGeo([[-0.15, 0.5, 0.5], [-0.15, 0.62, 1.3], [0.05, 0.7, 2.0], [0.5, 0.95, 2.5], [0.85, 1.45, 2.65]].map(([x, y, z]) => [x * hs, y * hs, z * hs * sz]), hs * 0.2, hs * 0.03), hornM, 0, 0, 0, head);
+    mesh(hornGeo([[-0.15, 0.5, 0.5], [-0.15, 0.62, 1.3], [0.05, 0.7, 2.0], [0.5, 0.95, 2.5], [0.85, 1.45, 2.65]].map(([x, y, z]) => [x * hs, y * hs, z * hs * sz]), hs * 0.245, hs * 0.025), hornM, 0, 0, 0, head);
     tuft(head, coats[1], hs * 0.45, hs * 0.55, sz * hs * 0.8, 0.35, -1, sz * 0.15, hs * 1.2, hs * 0.26); // cheek lock
     tuft(head, coats[0], hs * 0.9, -hs * 0.5, sz * hs * 0.45, 0.2, -1, 0, hs * 0.7, hs * 0.22); // jaw
   }
@@ -643,7 +699,19 @@ export function highlandCow() {
   mesh(sph(hs * 0.62, 10, 8), coats[2], hs * 0.15, hs * 0.72, 0, head).scale.set(1.1, 0.55, 1.15);
   for (let i = -2; i <= 2; i++) tuft(head, coats[3], hs * 0.1, hs * 0.95, i * hs * 0.28, 0.9, -0.2, i * 0.1, hs * 1.1, hs * 0.26);
   for (let i = -3; i <= 3; i++) tuft(head, coats[2 + (i & 1)], hs * (0.55 + rnd(0.15)), hs * 0.82, i * hs * 0.22, 0.85, -0.5 + rnd(-0.1, 0.1), i * 0.06, hs * rnd(1.15, 1.4), hs * 0.24);
-  g.userData = { legs, neck, head, nose, body, nk }; return g;
+  for (let i = -6; i <= 6; i++) {
+    const z = i/6;
+    tuft(head,coats[2+(i&1)],hs*0.82,hs*(0.86-0.21*z*z),hs*z*0.72,
+      0.56,-0.76,0.1+z*0.11,hs*(1.16-0.54*z*z+0.1*Math.cos(i*4)),hs*0.11);
+  }
+  const tick = t => {
+    const phase = ((t+1)%4.6-2.3)/0.075;
+    const blink = 1-0.94*Math.exp(-phase*phase);
+    for (const eye of eyes) eye.scale.y = blink;
+    ears[0].rotation.x = -0.25+0.23*Math.sin(t*16)*Math.max(0,Math.cos(t*1.2))**12;
+    tail.rotation.x = 0.28*Math.sin(t*1.75);
+  };
+  g.userData = { legs, neck, head, nose, body, nk, tick }; return g;
 }
 export function bird(bodyC = 0x7a5a40, breast = 0xe8501c, s = 1) {
   const g = new THREE.Group(), b = grp(g); mesh(sph(0.16, 12, 9), M(bodyC), 0, 0.2, 0, b).scale.set(1, 0.95, 1.25);
