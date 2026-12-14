@@ -5,7 +5,7 @@ const load = async (page, query) => {
   await page.goto('/?q=0&'+query);
   await expect(page.locator('body')).toHaveClass(/ready/,{timeout:60000});
 };
-test.use({reducedMotion:'reduce', viewport:{width:390,height:844}});
+test.use({viewport:{width:390,height:844}});
 
 test('December boundaries, completed scrapbook and January rollover', async ({page}) => {
   await page.clock.setFixedTime(new Date(2026,11,1,10));
@@ -28,6 +28,8 @@ test('December boundaries, completed scrapbook and January rollover', async ({pa
 });
 
 test('keyboard door selection, persistent controls and a saved story',async ({page})=>{
+  // Skip the long camera journey on software WebGL. The tablet test covers it in full.
+  await page.emulateMedia({reducedMotion:'reduce'});
   await load(page,'date=2026-12-01');
   await page.click('#sound');
   await page.click('#settings');
@@ -43,6 +45,7 @@ test('keyboard door selection, persistent controls and a saved story',async ({pa
   await expect(page.locator('#quality')).toHaveValue('1');
   await page.keyboard.press('Escape');
   await page.click('#book');
+  expect(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
   await page.getByLabel('Choose a door').focus();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Tab');
