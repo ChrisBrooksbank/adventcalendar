@@ -63,6 +63,14 @@ The gold wreath marks today's door. Open it with **Open today’s door**, or use
 
 Opening doors adds snow, lights, presents and a little snowman. Tap the moon, the fir by the house or the tall snowman a few times. Pinch or use the mouse wheel to zoom in on the friends. Drag to pan and choose **Reset view** to return. The gear opens music and effects sliders and Auto, Low, Medium and High graphics settings. The house remembers these choices on your device and respects the system setting for reduced motion.
 
+### Flying the sleigh
+
+Choose **Gentle** for a slower flight with the most help aiming, **Normal** for a little help, or **Expert** for the original challenge. Each level has its own daily and all-time records. Your old records count as Expert scores.
+
+Follow the stars towards the glowing chimneys. Drop when the aiming ring turns green. **DROP NOW!** appears for your first three deliveries. If you miss, the cue tells you which way the parcel missed or whether the timing was early or late.
+
+**Practice flight** uses the selected level, keeps the prompts on and gives you unlimited magic. Practice scores stay out of the records. Choose **End practice** to pick a scored flight.
+
 ### Making a gift
 
 Choose Candlelight, Winter pine or Holly berry. Add an optional opening card and preview each note. Drafts save locally as you type. On a shared device, use **Clear draft** after saving your link. Anyone with the link can read its contents, including future messages. The QR code is generated in the browser. Download it to print on a card, or send the link directly if it is too long for a QR code.

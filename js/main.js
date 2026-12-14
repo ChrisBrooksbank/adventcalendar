@@ -459,9 +459,9 @@ async function startGame(kind = 'delivery') {
   if (kind === 'carol' || kind === 'band') { camPos.copy(camera.position); camLook.copy(homeLook); return enterGame(kind); } // no journey: the camera just settles on the house front (or leans in to the band)
   const sw = kind === 'swing', tgt = sw ? george.position.clone().setY(george.userData.y0 + 0.8) : kind === 'village' ? new THREE.Vector3(0, 9, 14) : team.position, from = camera.position.clone(), to = from.clone().lerp(tgt, sw ? 0.72 : 0.3); to.y += sw ? 0.6 : 4; // close in on George (or rise towards the sleigh), then slip through a snow cloud
   if (sw) setTimeout(() => { george.userData.t0 = T; }, 500); // one somersault for luck
-  setTimeout(() => $('mist').classList.add('on'), 1150);
+  const mistTimer = setTimeout(() => $('mist').classList.add('on'), 1150);
   await tween(1.6, (k) => { camPos.lerpVectors(from, to, easeIO(k)); camLook.lerpVectors(homeLook, tgt, easeIO(Math.min(1, k * 1.4))); });
-  enterGame(kind); $('mist').classList.remove('on');
+  clearTimeout(mistTimer); enterGame(kind); $('mist').classList.remove('on');
 }
 async function leaveGame() {
   if (game.leave) { // the concert: the friends walk home while the camera pulls back

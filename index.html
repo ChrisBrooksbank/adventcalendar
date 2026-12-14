@@ -202,7 +202,26 @@
   <div id="villageline"></div>
   <button id="back">← Back to the Advent House</button>
 </div>
+<dialog id="flight" aria-labelledby="flight-title">
+  <button class="gift-x" id="flight-close" aria-label="Back to the Advent House">×</button>
+  <h2 id="flight-title">Midnight Delivery</h2>
+  <p id="flight-help"></p>
+  <fieldset>
+    <legend>Choose your flight</legend>
+    <label><input type="radio" name="level" value="gentle" checked><span>Gentle<small>Slower flight · extra help aiming</small></span></label>
+    <label><input type="radio" name="level" value="normal"><span>Normal<small>Steadier steering · a little help</small></span></label>
+    <label><input type="radio" name="level" value="expert"><span>Expert<small>Original speed · unassisted drops</small></span></label>
+  </fieldset>
+  <p id="flight-best"></p>
+  <div class="flight-actions">
+    <button class="pill" id="flight-start">Fly the sleigh</button>
+    <button class="pill" id="flight-practice">Practice flight</button>
+  </div>
+  <small>Practice with unlimited magic. Scores won’t be saved.</small>
+</dialog>
 <div id="hud" class="ui">
+  <div id="flight-cue" role="status" hidden></div>
+  <button id="end-practice" class="pill" hidden>End practice</button>
   <button id="g-quit" title="Back to the Advent House" aria-label="Back to the Advent House">←</button>
   <div id="g-top">
     <div id="g-score">0</div><div id="g-combo"></div>
@@ -220,7 +239,7 @@
     <h2 id="g-final">0</h2>
     <p id="g-stats"></p>
     <p id="g-best"></p>
-    <div class="row"><button id="g-again" class="pill">Fly again</button><button id="c-more" class="pill">Choose another carol</button><button id="g-home" class="pill">← Back to the Advent House</button></div>
+    <div class="row"><button id="g-again" class="pill">Fly again</button><button id="flight-change" class="pill" hidden>Change flight</button><button id="c-more" class="pill">Choose another carol</button><button id="g-home" class="pill">← Back to the Advent House</button></div>
   </div>
 </div>
 <div id="veil">✦</div>
