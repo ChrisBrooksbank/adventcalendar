@@ -177,9 +177,20 @@ for (const [s, y] of [[1, 3.99], [0.6, 4.05]]) { const c = mesh(sph(0.3 * s, 14,
 const george = friend(put(monkey(), scene, -7.4, 3.88, 8.2, 0.85, 0.3), () => pick(['George does a somersault!', '“Ooh ooh! Is it December yet?” asks George.', 'George waves both arms. And his tail.']), 1.1, 5);
 george.userData.click = () => { audio.chime(5); fxBurst(george, 40); startGame('swing'); }; // George Swings
 const mse = friend(faceB(put(moose(), scene, -13.1, gy(-13.1, 4), 4, 1.1), -4, 30), 'Monty the moose nods, slowly and wisely, as moose do. His antler lights twinkle.', 0.25, 0);
-const cow = friend(faceB(put(highlandCow(), scene, 9.6, gy(9.6, 7.4), 7.4, 1.05), -2, 30), '“Mooo!” says Hamish the Highland cow, from somewhere under his fringe.', 0.3, 2);
-mesh(tor(0.22, 0.05, 6, 14), M(0xc8102e), 0, -0.1, 0, cow.userData.neck).rotation.x = Math.PI / 2;
-[[sm1, 1.5], [sm2, 0.9], [mse, 2.1], [cow, 1.8]].forEach(([o, r]) => { o.userData.shadow = put(blobShadow(r, 0.55), scene, o.position.x, o.position.y + 0.05, o.position.z); }); // the shadows follow when the friends walk on for their concert
+const cow = friend(faceB(put(highlandCow(), scene, 10.2, gy(10.2, 7.4), 7.4, 1.48), -12, 30), '“Mooo!” says Hamish the Highland cow, from somewhere under his fringe.', 0.3, 2);
+// The concert has its own swinging cowbell. Keep the everyday collar on his neck.
+cow.userData.head.rotation.y = -0.38;
+for (const y of [0.015,0.07,0.125]) {
+  const band = mesh(tor(0.33, y===0.07 ? 0.062 : 0.023,8,32),y===0.07 ? M(0xb20c25) : GOLD,0,y,0,cow.userData.neck);
+  band.rotation.x = Math.PI/2;
+  band.scale.x = 1.28;
+}
+const pendant = grp(cow.userData.neck,0.44,0.105,0.07);
+pendant.rotation.z = 1.15;
+mesh(cyl(0.065,0.12,0.15,18),GOLD,0,-0.08,0,pendant);
+mesh(tor(0.12,0.014,6,18),GOLD,0,-0.155,0,pendant).rotation.x = Math.PI/2;
+mesh(sph(0.035),GOLD,0,-0.18,0,pendant);
+[[sm1, 1.5], [sm2, 0.9], [mse, 2.1], [cow, 2.3]].forEach(([o, r]) => { o.userData.shadow = put(blobShadow(r, 0.55), scene, o.position.x, o.position.y + 0.05, o.position.z); }); // the shadows follow when the friends walk on for their concert
 // a little glockenspiel left out on the lawn: tap it and the friends gather to play (The Friends' Concert)
 const glk = put(glockenspiel([72, 74, 76, 77, 79, 81, 83, 84], { legs: 0.45 }), scene, 4.9, gy(4.9, 6.4) + 0.62, 6.4, 1.4, -0.3); mesh(sph(0.75), new THREE.MeshBasicMaterial({ visible: false }), 0, 0, 0, glk);
 glk.add(twinkles([[-0.5, 0.25, 0, 0xffe9a0], [0.5, 0.3, 0.1, 0xffffff], [0, 0.4, -0.1, 0x9fd4ff], [0.25, 0.15, 0.25, 0xffd34d], [-0.2, 0.3, 0.2, 0xffffff]], 1.6, 2.4, 0.2));
@@ -252,23 +263,39 @@ $('back').onclick = (e) => { e.stopPropagation(); leaveDay(); }; $('cap').addEve
 }); addEventListener('keydown', (e) => { if (e.key === 'Escape') leaveDay(); });
 
 // ---------- tweens & camera ----------
-const pan = explore(renderer.domElement, camera, () => !busy && view === 'main' && gameMenu.hidden, $('reset-view'));
+const pan = explore(renderer.domElement, camera, () => !busy && view === 'main' && gameMenu.hidden, $('reset-view'), () => { mx = my = 0; });
 function syncControls() {
   const classes = document.body.classList;
   document.querySelector('header').inert = classes.contains('focus');
   $('cap').inert = !classes.contains('day');
   $('hud').inert = !classes.contains('game');
   $('g-card').inert = !classes.contains('over') || !classes.contains('game');
+  if (mode === 'home' && !classes.contains('focus')) arrangeFriends();
   if (classes.contains('focus') && camera.zoom !== 1) pan.reset();
 }
 new MutationObserver(syncControls).observe(document.body,{attributes:true, attributeFilter:['class']});
-syncControls();
 function fitCaption() {
   const cap = $('cap');
   cap.classList.toggle('scrollable',cap.scrollHeight > cap.clientHeight);
 }
 new ResizeObserver(fitCaption).observe($('cap'));
 const tweens = []; const tween = (dur, fn) => new Promise((res) => tweens.push({ t: 0, dur: reduced.matches && !finaleOn && !peek ? 0.01 : dur, fn, res }));
+// Fit the friends into the strip of snow below the windows on narrow screens.
+function arrangeFriends() {
+  const narrow = camera.aspect < 1.08;
+  // Reserve a clear strip above the toolbar even on square or short displays.
+  const z = narrow ? Math.min(home.z * 0.405, home.z - 23) : 7.4;
+  const place = (o,x,depth,size) => {
+    const y = gy(x,depth);
+    o.position.set(x,y,depth);
+    o.userData.y0 = y;
+    o.scale.setScalar(size);
+    o.userData.shadow.position.set(x,y+0.05,depth);
+  };
+  place(cow,narrow ? 3.95 : 10.2,z,narrow ? 1.17 : 1.48);
+  place(mse,narrow ? -3.9 : -13.6,narrow ? z : 4,narrow ? 0.79 : 1.23);
+  glk.position.set(narrow ? 1.95 : 5.55,0.62,6.4);
+}
 const home = new THREE.Vector3(0, 7, 30), homeLook = new THREE.Vector3(0, 7.4, 0), camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let mode = 'home', view = 'main', busy = false, cur = null, T = 0, mx = 0, my = 0, hover = null;
 function resize() {
@@ -277,7 +304,8 @@ function resize() {
   const tv = Math.tan((camera.fov * Math.PI) / 360); const portrait = camera.aspect < 0.85;
   home.z = Math.max((portrait ? 11 : 14) / tv, (portrait ? 9.6 : 11.5) / (tv * camera.aspect)) + 1.5;
   homeLook.y = portrait ? 7.5 : 9.95;
-  landscape.layout(portrait, home.z);
+  landscape.layout(camera.aspect < 1.08, home.z);
+  if (mode === 'home') arrangeFriends();
   home.y = homeLook.y;
   fitCaption();
   GU.uRes.value.set(w * PR, h * PR); sky.layout(home, homeLook, camera.fov, camera.aspect);
@@ -466,12 +494,15 @@ $('today').onclick = () => choose(dayOfDec());
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 function pickAt(e) {
   ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
-  const hit = ray.intersectObjects(pickables, true)[0]; if (!hit) return null; let o = hit.object;
+  const hit = ray.intersectObjects(pickables, true).find(({object}) => {
+    for (let o = object; o; o = o.parent) if (!o.visible) return false;
+    return true;
+  }); if (!hit) return null; let o = hit.object;
   while (o) { if (o.userData.door) return { door: o.userData.door }; if (o.userData.click) return { obj: o }; o = o.parent; } return null;
 }
 let lastTrail = 0;
 addEventListener('pointermove', (e) => {
-  const follow = !reduced.matches && e.pointerType !== 'touch' && camera.zoom === 1;
+  const follow = camera.aspect >= 1.08 && !reduced.matches && e.pointerType !== 'touch' && camera.zoom === 1;
   mx = follow ? (e.clientX / innerWidth) * 2 - 1 : 0; my = follow ? (e.clientY / innerHeight) * 2 - 1 : 0; idle = 0; if (view !== 'main' || mode !== 'home' || maker.isOpen) return;
   const h = pickAt(e); hover = h?.door ?? null; renderer.domElement.style.cursor = h ? 'pointer' : 'default';
   if (T - lastTrail > 0.025) { lastTrail = T; const p = ray.ray.at(16, v1); fx.emit(p.x, p.y, p.z, rnd(-0.3, 0.3), rnd(-0.6, 0.1), rnd(-0.3, 0.3), pick([0xffe9a0, 0xffffff, 0xbfe0ff]), rnd(0.5, 1.1), rnd(0.35, 0.7), 0.6); }
@@ -503,7 +534,8 @@ function updateMain(dt) {
   sm1.userData.hat.position.y = 0.24 + Math.sin(clamp((T - sm1.userData.t0) / 0.9) * Math.PI) * 0.3; sm1.userData.armR.rotation.z = -2 - Math.sin(T * 1.5) * 0.2; sm2.rotation.z = Math.sin(T * 1.3) * 0.05;
   george.userData.wave(T); nod(mse, T, 0.1 + 0.5 * Math.sin(clamp((T - mse.userData.t0) / 0.9) * Math.PI), 0.6); nod(cow, T + 2, 0.1, 0.8);
   gableStar.rotation.z = T * 0.3; roofStar.rotation.y = T * 0.8;
-  landscape.update(T,progress,team);
+  pendant.visible = view !== 'game';
+  landscape.update(T,progress,team,view !== 'game' && !finaleOn);
   const tm = tomorrow(), current = dayOfDec();
   todayRing.visible = false;
   spill.intensity = progress*0.18;
@@ -586,7 +618,7 @@ async function start() {
   try { await Promise.race([document.fonts.load('700 100px "Mountains of Christmas"'), new Promise((r) => setTimeout(r, 1800))]); } catch { /* fall back to Georgia */ }
   buildDoors(); scene.traverse((o) => { if (o.userData.tick) ticks.push(o.userData.tick); });
   sky.set(found, (n) => canOpen(n)); // the stars already home, and faint gaps where a missed door's star could still be fetched
-  resize(); status();
+  resize(); syncControls(); status();
   // The calendar follows wall time even when software rendering slows the scene clock.
   setInterval(() => { if (!busy && !document.hidden) status(); },1000);
   document.addEventListener('visibilitychange',()=>{ if (!document.hidden && !busy) status(); });

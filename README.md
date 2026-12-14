@@ -61,7 +61,7 @@ Visiting outside December? The house and its activities are still worth a trip. 
 
 The gold wreath marks today's door. Open it with **Open today’s door**, or use the door picker in **Scrapbook** with a keyboard. A small gold star on an open window means you found its star. Each story card includes the carol, your note if there is one, and a button to revisit the scene. After the Christmas Eve show, use **Replay Christmas Eve** in the scrapbook.
 
-Opening doors adds snow, lights, presents and a little snowman. Tap the moon, the fir by the house or the tall snowman a few times. On touch screens, pinch to zoom, drag to pan and tap **Reset view** to return. The gear opens music and effects sliders and Auto, Low, Medium and High graphics settings. The house remembers these choices on your device and respects the system setting for reduced motion.
+Opening doors adds snow, lights, presents and a little snowman. Tap the moon, the fir by the house or the tall snowman a few times. Pinch or use the mouse wheel to zoom in on the friends. Drag to pan and choose **Reset view** to return. The gear opens music and effects sliders and Auto, Low, Medium and High graphics settings. The house remembers these choices on your device and respects the system setting for reduced motion.
 
 ### Making a gift
 

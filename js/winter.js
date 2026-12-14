@@ -57,8 +57,23 @@ export function winter({ scene, gy, pickables, fx, moon, sm1, reduced, audio, to
   for (let i=0;i<6;i++) {
     const x = (i%2 ? -1 : 1)*(18+Math.floor(i/2)*6), z = -13-i;
     const house = grp(scene,x,gy(x,z),z);
-    mesh(box(4,2.5,3),M(0x623330),0,1,0,house);
-    mesh(prism(5,1.9,4),snow,0,2.25,0,house);
+    house.rotation.y = -Math.sign(x)*(0.2+0.08*(i%3));
+    house.scale.setScalar(0.88+0.1*(i%3));
+    mesh(box(4,2.5,3),M([0xa24832,0x336166,0x91603c][i%3]),0,1,0,house);
+    mesh(prism(4.8,1.85,3.75),M(0x713932),0,2.25,0,house);
+    const trim = M(0xd3af80), wood = M(0x341b19);
+    for (const side of [-1,1]) {
+      const roof = grp(house,side*1.24,3.21,0);
+      roof.rotation.z = -side*0.657;
+      mesh(box(3.29,0.22,4.1),snow,0,0.09,0,roof);
+      mesh(box(3.29,0.15,0.16),wood,0,-0.09,1.99,roof);
+      mesh(box(0.14,2.4,0.15),trim,side*1.89,1.1,1.57,house);
+      mesh(box(0.11,1,0.12),trim,side,1.25,1.73,house);
+      mesh(box(0.82,0.09,0.12),trim,side,1.34,1.73,house);
+    }
+    mesh(box(4,0.16,0.18),trim,0,2.22,1.91,house);
+    mesh(box(1.15,0.16,0.72),snow,0,1.72,1.79,house);
+    mesh(sph(0.37),wood,0,2.99,1.89,house).scale.z = 0.18;
     mesh(box(0.74,1.62,0.15),M(0x382339),0,0.81,1.51,house);
     mesh(box(0.6,1.4,0.6),M(0x502b22),1.2,3.35,-0.2,house);
     mesh(box(0.78,0.2,0.78),snow,1.2,4.05,-0.2,house);
@@ -67,6 +82,7 @@ export function winter({ scene, gy, pickables, fx, moon, sm1, reduced, audio, to
       mesh(box(1.1,0.14,0.29),snow,side,0.64,1.6,house);
     }
     const windows = stage(1+4*i,grp(house));
+    mesh(sph(0.27),G(0xffc778,1.7),0,2.99,1.95,windows).scale.z = 0.18;
     for (const sx of [-1,1]) {
       mesh(box(0.7,1,0.1),G(0xffbb60,2),sx,1.25,1.62,windows);
       halo(0xffaf47,4,sx,1.25,1.7,windows,0.65);
@@ -80,6 +96,19 @@ export function winter({ scene, gy, pickables, fx, moon, sm1, reduced, audio, to
   }
   const grove = grp(scene);
   const tree = put(pine(4.4),grove,0,0,0);
+  // Rounded pockets of snow along the outer boughs, batched into one mesh.
+  const powder = new THREE.InstancedMesh(sph(1,9,6),snow,48);
+  const branch = new THREE.Object3D();
+  for (let i=0;i<48;i++) {
+    const level = Math.floor(i/12), a = i*TAU/12+level*0.7;
+    const r = 1.01-level*0.211;
+    branch.position.set(r*Math.sin(a),1.03+level*0.84+0.08*Math.sin(i*7),r*Math.cos(a));
+    branch.rotation.set(0.42,a,0,'YXZ');
+    branch.scale.set(0.27*r,0.096*r,0.34*r);
+    branch.updateMatrix();
+    powder.setMatrixAt(i,branch.matrix);
+  }
+  tree.add(powder);
   const top = stage(24,mesh(star3d(0.37,0.08),G(0xffcf60,2),0,4.5,0,tree));
   halo(0xffd340,2,0,0,0.1,top,0.65);
   for (let i=0;i<24;i++) {
@@ -93,7 +122,7 @@ export function winter({ scene, gy, pickables, fx, moon, sm1, reduced, audio, to
     put(gift(0.5+i%3*0.14),parcel,0,0,0,1,i);
     put(blobShadow(1,0.48),parcel,0,0.04,0);
   }
-  const builder = put(sheep(),scene,0,0,8,0.65);
+  const builder = put(sheep(),scene,0,0,5.4,0.95);
   const pal = put(snowman({scarf:0x295999}),scene,-4,gy(-4,9),9,0.7);
   const {head,armL,armR} = pal.userData;
   for (const obj of pal.children) stage(obj===head ? 18 : [armL,armR].includes(obj) ? 14 : obj.position.y > 0.9 ? 10 : 4,obj);
@@ -117,10 +146,11 @@ export function winter({ scene, gy, pickables, fx, moon, sm1, reduced, audio, to
     if (++hits%3===0) { tumble = time; toast('Oops! Someone fetch my head!'); audio.boing(true); }
   };
   return { fly, layout(portrait, distance) {
-    const x = portrait ? 4.7 : 7.9, z = portrait ? distance*0.39 : 10;
+    const x = portrait ? -0.55 : 3.55, z = portrait ? Math.min(distance*0.365,distance-23) : 6.7;
     grove.position.set(x,gy(x,z),z);
-    grove.scale.setScalar(portrait ? 0.55 : 0.85);
-  }, update(t,progress,team) {
+    grove.scale.setScalar(portrait ? 0.58 : 0.53);
+  }, update(t,progress,team,onLawn) {
+    grove.visible = builder.visible = onLawn;
     time = t;
     if (count !== progress) {
       count = progress;
@@ -129,7 +159,7 @@ export function winter({ scene, gy, pickables, fx, moon, sm1, reduced, audio, to
     }
     const still = reduced.matches, walk = still ? 0 : Math.sin(t*0.35);
     builder.position.x = -2.4+walk*0.9;
-    builder.position.y = gy(builder.position.x,8)+(still ? 0 : Math.abs(Math.sin(t*3))*0.07);
+    builder.position.y = gy(builder.position.x,5.4)+(still ? 0 : Math.abs(Math.sin(t*3))*0.07);
     builder.rotation.y = -1+walk*0.5;
     tree.rotation.z = still ? 0 : Math.sin((t-shake)*27)*0.12*clamp(1-t+shake);
     const fall = still ? 0 : Math.sin(Math.PI*clamp((t-tumble)/2.5))**2;

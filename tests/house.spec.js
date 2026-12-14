@@ -125,5 +125,15 @@ for (const [width,height] of [[1280,720],[390,844]]) {
     await expect(page).toHaveScreenshot('house-'+width+'.png',{
       maxDiffPixelRatio:0.045, threshold:0.28, timeout:60000
     });
+    // A decorative tree used to intercept clicks on Hamish's face.
+    const [x,y] = width === 390 ? [306,641] : [939,627];
+    await page.mouse.click(x,y);
+    await expect(page.locator('#toast')).toContainText('Hamish');
+    if (width === 1280) {
+      await page.mouse.wheel(0,-700);
+      await expect(page.locator('#reset-view')).toBeVisible();
+      await page.click('#reset-view');
+      await expect(page.locator('#reset-view')).toBeHidden();
+    }
   });
 }

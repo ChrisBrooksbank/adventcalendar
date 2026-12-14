@@ -62,7 +62,7 @@ export function setupPanel({ giving, doors, found, canOpen, choose, replay, hasF
       <label>Effects & wind<input type="range" id="effects" max="100"></label>
       <label>Graphics<select id="quality"><option value="">Auto</option><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option></select></label>
       <button class="pill" id="apply">Apply graphics & reload</button>
-      <p>Use the Scrapbook to choose a door by keyboard. On touch screens, pinch to zoom and drag to explore the house.</p>`;
+      <p>Use the Scrapbook to choose a door by keyboard. Pinch or use the mouse wheel to zoom, then drag to explore the house.</p>`;
     $('music').value = audio.song*100;
     $('effects').value = audio.effects*100;
     for (const id of ['music','effects']) $(id).oninput = () => audio.levels($('music').value/100,$('effects').value/100);
