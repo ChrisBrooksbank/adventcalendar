@@ -23,6 +23,9 @@ import { HURON } from './tunes.js';
 import { Q, initLook, GradeShader, HOME_GRADE, applyGrade, tierUniforms, portalRig, captureLoop, windowMaterial, watchFrames, resetWatch, applyPendingDrop, lostGL, LW } from './look.js';
 import { createSky, streak, RIDDLES } from './stars.js';
 import { createVillage, pieceName } from './village.js';
+import { winter, doorDetails, surface, wreath } from './winter.js';
+import { setupPanel } from './panel.js';
+import { explore } from './explore.js';
 import { readGift, giftMaker } from './gift.js';
 
 // ---------- date & saved state ----------
@@ -31,6 +34,8 @@ function today() {
   const m = pd && pd.match(/^(?:(\d{4})-)?(\d{1,2})-(\d{1,2})$/);
   return m ? new Date(+(m[1] ?? new Date().getFullYear()), m[2] - 1, +m[3], 12) : new Date();
 }
+const season = today().getFullYear();
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const isDec = () => today().getMonth() === 11;
 const canOpen = (n) => isDec() && n <= today().getDate();
 // a gift link (#gift=…) carries a giver's notes; each gift keeps its own progress beside your own calendar
@@ -81,14 +86,14 @@ tierUniforms(GU); applyGrade(GU, HOME_GRADE, 1, 0.22);
 const gy = (x, z) => groundY(x, z, 0.7);
 scene.add(skyDome(0x050a26, 0x24407e)); scene.fog = new THREE.FogExp2(0x1c3068, 0.0065);
 scene.add(new THREE.HemisphereLight(0x9fb4ff, 0x39486e, 1.2)); const dl = new THREE.DirectionalLight(0xc4d4ff, 1.0); dl.position.set(-10, 16, 12); scene.add(dl);
-scene.add(snowGround(160, 0.7), starfield(1500), snowfall(3200, 42, 30)); const aur = aurora(150, 44, 70, 0x35ffb0, 0x9050ff, 0.8, 2.8); scene.add(aur); moon(6, -34, 36, -110, scene);
+scene.add(snowGround(160, 0.7), starfield(1500), snowfall(3200, 42, 30)); const aur = aurora(150, 44, 70, 0x35ffb0, 0x9050ff, 0.8, 2.8); scene.add(aur); const lunar = moon(6, -34, 36, -110, scene);
 forest(scene, 90, 13, 70, 0.7, (x, z) => !(z > 3 && Math.abs(x) < z * 0.8 + 17) && !(Math.abs(x) < 11 && z < 2 && z > -7));
 const fx = new Particles(4000); scene.add(fx.points);
 const pickables = [], WHITE = M(0xf4f8ff, { r: 0.95 }), GOLD = M(0xffd34d, { m: 0.85, r: 0.25, e: 0x6a4800 });
 
 // The Advent House
-const wallM = M(0x7a3b24, { r: 0.9 });
-mesh(box(16.8, 12.1, 3), wallM, 0, 6.05, -1.5, scene); mesh(prism(19.4, 5.4, 4.7), WHITE, 0, 12.0, -1.5, scene); mesh(prism(18, 4.85, 4.74), wallM, 0, 12.0, -1.5, scene);
+const wallM = surface();
+mesh(box(16.8, 12.1, 3), wallM, 0, 6.05, -1.5, scene); mesh(prism(19.4, 5.4, 4.7), WHITE, 0, 12.0, -1.5, scene); mesh(prism(18, 4.85, 4.74), surface(true), 0, 12.0, -1.5, scene);
 const rw = mesh(cyl(1.15, 1.15, 0.1, 40), G(0xffc860, 1.4), 0, 13.75, 0.88, scene); rw.rotation.x = Math.PI / 2; mesh(tor(1.18, 0.1, 8, 40), GOLD, 0, 13.75, 0.92, scene);
 const gableStar = mesh(star3d(0.7, 0.12), G(0xfff0b0, 2.2), 0, 13.75, 1.0, scene); const roofStar = mesh(star3d(0.6, 0.16), G(0xffe070, 2.4), 0, 17.75, -1.5, scene), roofHalo = halo(0xffd050, 5, 0, 17.75, -1.5, scene, 0.7);
 const ROOF_C = roofStar.material.color.clone(); let roofLvl = 1, roofBoost = 0;
@@ -113,15 +118,19 @@ const HUES = [['#8f1220', '#5c0a14'], ['#1d6b3f', '#0f4226'], ['#23508f', '#1330
 function doorTex(n) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 316; const x = c.getContext('2d'), [a, b] = HUES[n % 6];
   const g = x.createLinearGradient(0, 0, 0, 316); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, 256, 316);
+  for (let i=0;i<84;i++) {
+    x.strokeStyle = 'rgba(42,10,2,.12)';
+    x.beginPath(); x.moveTo(i*3,0); x.bezierCurveTo(i*3+7,80,i*3-7,180,i*3,316); x.stroke();
+  }
   x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 5; x.fillStyle = 'rgba(255,255,255,.06)';
   for (const [px, py, w, h] of [[22, 22, 96, 150], [138, 22, 96, 150], [22, 190, 96, 104], [138, 190, 96, 104]]) { x.fillRect(px, py, w, h); x.strokeRect(px, py, w, h); x.strokeStyle = 'rgba(255,255,255,.12)'; x.lineWidth = 2; x.strokeRect(px + 5, py + 5, w - 10, h - 10); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 5; }
   x.strokeStyle = '#e8b83a'; x.lineWidth = 6; x.strokeRect(5, 5, 246, 306);
   x.fillStyle = 'rgba(0,0,0,.45)'; x.beginPath(); x.arc(128, 150, 74, 0, TAU); x.fill(); x.strokeStyle = '#ffd866'; x.lineWidth = 4; x.stroke();
-  x.font = `700 ${n > 9 ? 96 : 110}px "Mountains of Christmas", Georgia, serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffe9a0'; x.shadowColor = '#ffb020'; x.shadowBlur = 14; x.fillText(String(n), 128, 156);
+  x.font = `700 ${n > 9 ? 114 : 124}px "Mountains of Christmas", Georgia, serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffe9a0'; x.shadowColor = '#ffb020'; x.shadowBlur = 14; x.fillText(String(n), 128, 156);
   x.shadowBlur = 0; x.fillStyle = '#ffd866'; x.beginPath(); x.arc(222, 180, 8, 0, TAU); x.fill();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-const doors = [];
+const doors = [], todayRing = wreath();
 function buildDoors() {
   LAYOUT.forEach((row, j) => row.forEach((n, i) => {
     const x = (i - 2.5) * 2.62, y = 1.0 + j * 2.78, group = grp(scene, x, y, 0), def = DAYS[n - 1], tex = doorTex(n);
@@ -131,6 +140,7 @@ function buildDoors() {
     mesh(box(DW + 0.3, 0.14, 0.24), GOLD, 0, DH + 0.07, 0.06, group); for (const sx of [-1, 1]) mesh(box(0.14, DH, 0.24), GOLD, sx * (DW / 2 + 0.07), DH / 2, 0.06, group);
     mesh(box(DW + 0.5, 0.16, 0.42), WHITE, 0, -0.08, 0.14, group); mesh(box(DW + 0.4, 0.12, 0.34), WHITE, 0, DH + 0.2, 0.1, group);
     const d = { n, x, y, group, solid, portal, pm, mat, opened: opened.has(n) && canOpen(n), shake: -9, flash: -9 };
+    doorDetails(d);
     solid.userData.door = portal.userData.door = d; if (d.opened) { solid.visible = false; pm.uniforms.uOpen.value = 0.35; thumbQueue.push(d); }
     // tomorrow's door: light leaking out underneath, and a keyhole to peek through
     const kh = grp(group, 0, DH * 0.36, 0.13), ks = new THREE.Shape(); ks.absarc(0, 0.05, 0.075, -0.35, Math.PI + 0.35, false); ks.lineTo(-0.06, -0.16); ks.lineTo(0.06, -0.16); ks.closePath();
@@ -174,11 +184,15 @@ mesh(tor(0.22, 0.05, 6, 14), M(0xc8102e), 0, -0.1, 0, cow.userData.neck).rotatio
 const glk = put(glockenspiel([72, 74, 76, 77, 79, 81, 83, 84], { legs: 0.45 }), scene, 4.9, gy(4.9, 6.4) + 0.62, 6.4, 1.4, -0.3); mesh(sph(0.75), new THREE.MeshBasicMaterial({ visible: false }), 0, 0, 0, glk);
 glk.add(twinkles([[-0.5, 0.25, 0, 0xffe9a0], [0.5, 0.3, 0.1, 0xffffff], [0, 0.4, -0.1, 0x9fd4ff], [0.25, 0.15, 0.25, 0xffd34d], [-0.2, 0.3, 0.2, 0xffffff]], 1.6, 2.4, 0.2));
 glk.userData.click = () => { audio.chime(3); fxBurst(glk, 40); startGame('band'); }; pickables.push(glk);
-for (let i = 0; i < 9; i++) { const sx = i % 2 ? 1 : -1; put(gift(rnd(0.5, 0.9)), scene, sx * rnd(9.4, 10.6), 0, rnd(1, 2.6), 1, rnd(2)); }
+for (let i = 0; i < 9; i++) {
+  const x = (i%2 ? 1 : -1)*rnd(9.4,10.6), z = rnd(1,2.6);
+  put(gift(rnd(0.5,0.9)),scene,x,gy(x,z),z,1,rnd(2));
+  put(blobShadow(1.1,0.48),scene,x,gy(x,z)+0.04,z);
+}
 // nativity
 const nat = grp(scene, 14.5, gy(14.5, 4.5), 4.5); nat.rotation.y = -0.5; nat.scale.setScalar(1.1); nat.add(stable()); put(manger(), nat, 0, 0, 0.35); put(mary(), nat, -0.8, 0, 0.3, 0.85, 0.9); put(joseph(), nat, 0.9, 0, 0.15, 1, -0.8);
 put(sheep(), nat, -1.6, 0, 1.3, 1, 0.5); put(sheep(), nat, 1.5, 0, 1.4, 0.8, 2.4);
-const star = bethStar(3.4, scene, 15, 14.5, 0); put(beam(11, 0.2, 2.6, 0xfff0c0, 0.09), scene, 15, 14.5, 0); star.userData.click = () => { toast('The star shines a little brighter.'); audio.chime(7); for (let i = 0; i < 6; i++) shoot(); }; pickables.push(star); mesh(sph(1.6), new THREE.MeshBasicMaterial({ visible: false }), 0, 0, 0, star);
+const star = bethStar(2.35, scene, 15, 14.5, 0); put(beam(11, 0.2, 2.6, 0xfff0c0, 0.09), scene, 15, 14.5, 0); star.userData.click = () => { toast('The star shines a little brighter.'); audio.chime(7); for (let i = 0; i < 6; i++) shoot(); }; pickables.push(star); mesh(sph(1.6), new THREE.MeshBasicMaterial({ visible: false }), 0, 0, 0, star);
 nat.userData.click = () => { toast('Away in a manger, no crib for a bed…'); audio.tune(23); }; pickables.push(nat);
 // Father Christmas in the sky
 const team = sleighTeam(3); team.scale.setScalar(1.1); scene.add(team); mesh(sph(4.5), new THREE.MeshBasicMaterial({ visible: false }), 0, 1, 2.5, team);
@@ -187,38 +201,85 @@ roofStar.userData.click = () => { audio.chime(6); fxBurst(roofStar, 60); startGa
 const SP = (a, v) => v.set(46 * Math.sin(a), 21 + 5 * Math.sin(a * 2 + 0.6), -34 + 22 * Math.cos(a)), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
 const shoots = []; function shoot() { shoots.push({ x: rnd(-40, 40), y: rnd(26, 40), z: -60, vx: rnd(-22, 22), vy: rnd(-9, -4), life: rnd(0.8, 1.5) }); }
 
+const landscape = winter({scene,gy,pickables,fx,moon:lunar,sm1,reduced,audio,toast,theme:giving?.theme});
+const spill = light(0xffac56,0,8,0,2,2,scene);
+let progress = 0, sleighPhase = 4.2;
 // ---------- UI ----------
+let lastDay = -1;
 let toastT; function toast(msg, ms = 3200) { const el = $('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
 function status() {
+  if (today().getFullYear() !== season && !busy && !document.querySelector('dialog[open]')) {
+    location.reload(); return;
+  }
+  progress = doors.filter(d=>d.opened).length;
+  const n = dayOfDec(), btn = $('today');
+  btn.hidden = !n || n > 24;
+  btn.textContent = (opened.has(n) ? 'Revisit' : 'Open') + ' today’s door';
+  $('progress').textContent = '';
+  if (n !== lastDay) {
+    if (prepared) { prepared.dispose(); prepared = null; }
+    lastDay = n;
+    sky.set(found, canOpen);
+  }
   const d = today(), m = d.getMonth(), day = d.getDate(), el = $('status'), w = waiting(); $('vbadge').textContent = w || ''; $('vbadge').hidden = !w;
   if (m === 11) {
-    const st = ` · ✦ ${found.size} of 24 stars home`;
-    if (day >= 25) el.textContent = 'Merry Christmas! Every door is open to you.' + st;
-    else { const left = doors.filter((x) => canOpen(x.n) && !x.opened).length; el.textContent = `${day} December · ` + (left ? `${left} door${left > 1 ? 's' : ''} waiting to be opened` : tomorrow() ? 'peek through tomorrow’s keyhole' : 'come back tomorrow for the next door') + st; }
+    $('progress').textContent = '✦ ' + found.size + ' of 24 stars home';
+    if (day >= 25) el.textContent = 'Merry Christmas! Every door is open to you.';
+    else { const left = doors.filter((x) => canOpen(x.n) && !x.opened).length; el.textContent = `${day} December · ` + (left ? `${left} door${left > 1 ? 's' : ''} waiting to be opened` : tomorrow() ? 'peek through tomorrow’s keyhole' : 'all 24 doors open · Happy Christmas Eve!'); }
   } else {
     const tgt = new Date(d.getFullYear() + (m === 11 ? 1 : 0), 11, 1), s = Math.max(0, Math.floor((tgt - d) / 1000)), dd = Math.floor(s / 86400), p = (n) => String(n).padStart(2, '0');
     el.textContent = `The first door opens in ${dd} day${dd === 1 ? '' : 's'} · ${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
   }
 }
-$('sound').onclick = () => { audio.unlock(); $('sound').classList.toggle('off', !audio.toggle()); $('sound').blur(); };
+function soundState() {
+  $('sound').classList.toggle('off',!audio.on);
+  $('sound').setAttribute('aria-pressed',String(audio.on));
+}
+soundState();
+$('sound').onclick = () => { audio.unlock(); audio.toggle(); soundState(); };
 const gameMenu = $('games'), playBtn = $('play-btn'), menu = (open) => { gameMenu.hidden = !open; playBtn.setAttribute('aria-expanded', open); };
 playBtn.onclick = (e) => { e.stopPropagation(); const open = gameMenu.hidden; menu(open); if (open) gameMenu.querySelector('button').focus({ preventScroll: true }); };
 addEventListener('pointerdown', (e) => { if (gameMenu.hidden || $('play-wrap').contains(e.target)) return; menu(false); if (e.target.tagName === 'CANVAS') { const eat = (c) => c.stopPropagation(); addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => removeEventListener('click', eat, true), 700); } }, true); // a tap outside just closes the menu, without also opening a door
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !gameMenu.hidden) { menu(false); playBtn.focus(); } });
 for (const [id, kind] of [['play'], ['swing', 'swing'], ['carol', 'carol'], ['band', 'band']]) $(id).onclick = () => { $(id).blur(); menu(false); startGame(kind); };
 $('village').onclick = () => { $('village').blur(); startGame('village'); };
-const maker = giftMaker({ preset: null }); $('gift-btn').onclick = () => { $('gift-btn').blur(); audio.unlock(); maker.open(); };
+const maker = giftMaker({ preset: null }); $('gift-btn').onclick = () => { audio.unlock(); maker.open(); };
 if (giving) { if (giving.to) { $('h1').textContent = `An Advent House for ${giving.to}`; document.title = `An Advent House for ${giving.to}`; } $('gift-btn').firstChild.textContent = '🎁 Make your own gift'; }
-$('back').onclick = (e) => { e.stopPropagation(); leaveDay(); }; $('cap').addEventListener('click', () => document.body.classList.remove('capmin')); addEventListener('keydown', (e) => { if (e.key === 'Escape') leaveDay(); });
+$('back').onclick = (e) => { e.stopPropagation(); leaveDay(); }; $('cap').addEventListener('click', e => {
+  if (e.target.closest('button')) return;
+  if (document.body.classList.contains('capmin')) document.body.classList.remove('capmin');
+  else if ($('cap').classList.contains('scrollable')) document.body.classList.add('capmin');
+}); addEventListener('keydown', (e) => { if (e.key === 'Escape') leaveDay(); });
 
 // ---------- tweens & camera ----------
-const tweens = []; const tween = (dur, fn) => new Promise((res) => tweens.push({ t: 0, dur, fn, res }));
+const pan = explore(renderer.domElement, camera, () => !busy && view === 'main' && gameMenu.hidden, $('reset-view'));
+function syncControls() {
+  const classes = document.body.classList;
+  document.querySelector('header').inert = classes.contains('focus');
+  $('cap').inert = !classes.contains('day');
+  $('hud').inert = !classes.contains('game');
+  $('g-card').inert = !classes.contains('over') || !classes.contains('game');
+  if (classes.contains('focus') && camera.zoom !== 1) pan.reset();
+}
+new MutationObserver(syncControls).observe(document.body,{attributes:true, attributeFilter:['class']});
+syncControls();
+function fitCaption() {
+  const cap = $('cap');
+  cap.classList.toggle('scrollable',cap.scrollHeight > cap.clientHeight);
+}
+new ResizeObserver(fitCaption).observe($('cap'));
+const tweens = []; const tween = (dur, fn) => new Promise((res) => tweens.push({ t: 0, dur: reduced.matches && !finaleOn && !peek ? 0.01 : dur, fn, res }));
 const home = new THREE.Vector3(0, 7, 30), homeLook = new THREE.Vector3(0, 7.4, 0), camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let mode = 'home', view = 'main', busy = false, cur = null, T = 0, mx = 0, my = 0, hover = null;
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h); composer.setSize(w, h); bloom.resolution.set(w, h); PX.value = (h * PR) / 900;
-  camera.aspect = w / h; camera.updateProjectionMatrix(); for (const dd of [cur, peek?.day]) if (dd) { dd.camera.aspect = w / h; dd.camera.updateProjectionMatrix(); } game?.resize(w / h);
-  const tv = Math.tan((camera.fov * Math.PI) / 360); home.z = Math.max(10.5 / tv, 11.5 / (tv * camera.aspect)) + 1.5;
+  camera.aspect = w / h; camera.updateProjectionMatrix(); for (const dd of [cur, peek?.day, prepared]) if (dd) { dd.camera.aspect = w / h; dd.camera.updateProjectionMatrix(); } game?.resize(w / h);
+  const tv = Math.tan((camera.fov * Math.PI) / 360); const portrait = camera.aspect < 0.85;
+  home.z = Math.max((portrait ? 11 : 14) / tv, (portrait ? 9.6 : 11.5) / (tv * camera.aspect)) + 1.5;
+  homeLook.y = portrait ? 7.5 : 9.95;
+  landscape.layout(portrait, home.z);
+  home.y = homeLook.y;
+  fitCaption();
   GU.uRes.value.set(w * PR, h * PR); sky.layout(home, homeLook, camera.fov, camera.aspect);
 }
 addEventListener('resize', resize);
@@ -228,8 +289,16 @@ let prepared = null, idle = 0, peek = null, gradeK = 0, letter = 0, flash = 0, f
 const buildDay = (n) => { if (prepared?.n === n) { const d = prepared; prepared = null; return d; } return makeDay(n, innerWidth / innerHeight, { found: found.has(n) }); };
 // how close the camera must come for the doorway to fill the whole screen
 const zEndFor = () => { const tv = Math.tan((camera.fov * Math.PI) / 360); return (Math.min(DH / 2, DW / 2 / camera.aspect) / tv) * 0.97; };
+function remember(d) {
+  d.solid.visible = false; d.opened = true; opened.add(d.n); save(); d.fresh = true;
+}
 async function openDoor(d) {
   if (busy) return; busy = true; mode = 'seq'; audio.unlock(); document.body.classList.add('focus'); hover = null;
+  if (reduced.matches) {
+    if (!d.opened) remember(d);
+    enterDay(d);
+    return;
+  }
   const wp = new THREE.Vector3(d.x, d.y + DH / 2, 0.1), from = camera.position.clone(), to = new THREE.Vector3(d.x * 0.9, wp.y + 0.2, 7.4), def = DAYS[d.n - 1];
   const day = buildDay(d.n), zEnd = zEndFor(); day.t = +params.get('t') || 0; day.door = d; renderer.compile(day.scene, day.camera);
   portal = { d, day, rig: portalRig(day, zEnd - 0.018) }; d.portal.material = liveMat; cur = day;
@@ -241,7 +310,7 @@ async function openDoor(d) {
       applyEffect(d.n, frags, k);
       for (let i = 0; i < 5; i++) { const f = pick(frags), p = f.m.getWorldPosition(v1); if (f.m.scale.x > 0.02) fx.emit(p.x, p.y, p.z + 0.1, rnd(-0.6, 0.6), rnd(-0.3, 1), rnd(0.2, 1.4), pick([...def.col, 0xffe9a0]), rnd(0.6, 1.4), rnd(0.5, 1.1), 0.5); }
     });
-    frags.forEach((f) => { d.group.remove(f.m); f.m.geometry.dispose(); }); d.opened = true; opened.add(d.n); save(); d.fresh = true;
+    frags.forEach((f) => { d.group.remove(f.m); f.m.geometry.dispose(); }); remember(d);
   }
   // and step through: the camera glides into the doorway until the world behind it fills the screen
   const p0 = camPos.clone(), l0 = camLook.clone(), end = new THREE.Vector3(d.x, wp.y, zEnd), endLook = new THREE.Vector3(d.x, wp.y, -10);
@@ -250,12 +319,14 @@ async function openDoor(d) {
 }
 function enterDay(d, day) {
   const def = DAYS[d.n - 1], fromDoor = !!day; cur = day ?? buildDay(d.n); if (!fromDoor) cur.t = +params.get('t') || 0; cur.door = d; view = 'day'; rp.scene = cur.scene; rp.camera = cur.camera;
-  if (fromDoor) { cur.blend = { pos: portal.rig.E0.clone(), quat: portal.rig.q.clone(), fov: camera.fov, t0: cur.t, dur: 2.6 }; letter = 1; flash = 0.35; }
-  portal = null; gradeK = fromDoor ? 0 : 1; resetWatch();
+  if (fromDoor && !reduced.matches) { cur.blend = { pos: portal.rig.E0.clone(), quat: portal.rig.q.clone(), fov: camera.fov, t0: cur.t, dur: 2.6 }; letter = 1; flash = 0.35; }
+  portal = null; gradeK = fromDoor && !reduced.matches ? 0 : 1;
+  if (reduced.matches) letter = flash = 0;
+  resetWatch();
   $('num').textContent = d.n; $('title').textContent = def.t; $('text').textContent = def.s; $('tune').textContent = '♪ ' + tuneName(d.n) + ' · yours to play in Carol of the Doors';
   $('villageline').textContent = `🏘 For your village: ${pieceName(d.n)}`;
   const note = giving?.notes[d.n - 1]?.trim(); $('note').hidden = !note; if (note) { $('note-text').textContent = note; $('note-from').textContent = giving.from ? '— ' + giving.from : ''; $('note-from').hidden = !giving.from; }
-  starLine(); document.body.classList.remove('capmin'); document.body.classList.add('day'); audio.tune(d.n);
+  starLine(); document.body.classList.remove('capmin'); document.body.classList.add('day'); $('cap').scrollTop = 0; fitCaption(); audio.tune(d.n);
 }
 function starLine() {
   const s = cur?.spark, el = $('starline'); if (!el) return;
@@ -267,6 +338,19 @@ function onStar() {
 }
 async function leaveDay() {
   if (view !== 'day' || !cur || cur.leaving) return; const day = cur, d = day.door; day.leaving = true; document.body.classList.remove('day');
+  if (reduced.matches) {
+    view = 'main'; rp.scene = scene; rp.camera = camera;
+  } else await backThroughDoor(day,d);
+  portal = null; setWindow(d, day); day.dispose(); cur = null; gradeK = 0; letter = 0; onTierDrop();
+  mode = 'home'; busy = false; document.body.classList.remove('focus'); status();
+  if (day.justFound) flyHome(d, day.n);
+  if (d.fresh) {
+    d.fresh = false;
+    setTimeout(() => { if (view === 'main' && !busy) toast(`🏘 ${pieceName(d.n)} is waiting for your village — tap “My village” to build it.`, 5200); }, day.justFound ? 3600 : 900);
+  }
+  if (day.n === 24 && found.has(24) && !finaleDone && isDec()) setTimeout(() => finale(), 2600);
+}
+async function backThroughDoor(day,d) {
   // ease back to the doorway's pose, bars closing in, then hand over to the house and back out through the door
   const zEnd = zEndFor(), rig = portalRig(day, zEnd - 0.018); day.blend = null; day.blendTo = { pos: rig.E0, quat: rig.q, fov: camera.fov, t0: day.t, dur: 1.0 };
   await tween(1.0, (k) => { letter = easeIO(k) * 0.6; gradeK = 1 - k * 0.6; });
@@ -274,11 +358,7 @@ async function leaveDay() {
   const wp = new THREE.Vector3(d.x, d.y + DH / 2, 0.1), from = new THREE.Vector3(d.x, wp.y, zEnd); camPos.copy(from); camLook.set(d.x, wp.y, -10); camera.position.copy(camPos); camera.lookAt(camLook);
   const l0 = camLook.clone(); flash = 0.2;
   await tween(2.4, (k) => { const e = easeIO(k); camPos.lerpVectors(from, home, e); camLook.lerpVectors(l0, homeLook, easeIO(Math.min(1, k * 1.3))); letter = 0.6 * (1 - k); });
-  portal = null; setWindow(d, day); day.dispose(); cur = null; gradeK = 0; letter = 0; onTierDrop();
-  mode = 'home'; busy = false; document.body.classList.remove('focus'); status();
-  if (day.justFound) flyHome(d, day.n);
-  if (d.fresh) { d.fresh = false; setTimeout(() => { if (view === 'main' && !busy) toast(`🏘 ${pieceName(d.n)} is waiting for your village — tap “My village” to build it.`, 5200); }, day.justFound ? 3600 : 900); }
-  if (day.n === 24 && found.has(24) && !finaleDone && isDec()) setTimeout(() => finale(), 2600);
+
 }
 // the found star streaks out of its doorway and up to its place in the constellation
 function flyHome(d, n) {
@@ -307,19 +387,34 @@ async function peekDoor(d) {
 }
 // Christmas Eve: the constellation comes down, star by star, and lights the roof star again
 async function finale() {
-  if (busy || view !== 'main') return; busy = true; mode = 'seq'; finaleOn = true; document.body.classList.add('focus'); audio.unlock();
-  const from = camera.position.clone(), to = home.clone().add(new THREE.Vector3(0, 2.5, 5)), l1 = new THREE.Vector3(0, 15, -8);
-  await tween(2.2, (k) => { camPos.lerpVectors(from, to, easeIO(k)); camLook.lerpVectors(homeLook, l1, easeIO(k)); });
-  const list = [...found].sort((a, b) => a - b), target = roofStar.getWorldPosition(new THREE.Vector3()); audio.tune(24);
+  if (busy || view !== 'main') return;
+  const modal = document.querySelector('dialog[open]');
+  if (modal) { modal.addEventListener('close',()=>finale(),{once:true}); return; }
+  busy = true; mode = 'seq'; finaleOn = true; document.body.classList.add('focus'); audio.unlock();
+  const from = camera.position.clone(), to = home.clone(), l1 = homeLook.clone();
+  if (!reduced.matches) { to.add(new THREE.Vector3(0,2.5,5)); l1.set(0,11,0); }
+  const guests = [mse,sm1,sm2,george,cow].map((o,i) => ({
+    o, start:new THREE.Vector3(o.position.x,o.userData.y0,o.position.z), end:new THREE.Vector3((i-2)*2.4,0,5)
+  }));
+  function gather(k) {
+    for (const {o,start,end} of guests) {
+      o.position.lerpVectors(start,end,k);
+      o.userData.y0 = o.position.y;
+      if (o.userData.shadow) o.userData.shadow.position.copy(o.position).y += 0.05;
+    }
+  }
+  await tween(2.2, (k) => { gather(reduced.matches ? 1 : easeIO(k)); camPos.lerpVectors(from, to, easeIO(k)); camLook.lerpVectors(homeLook, l1, easeIO(k)); });
+  const list = [...found].sort((a, b) => a - b), target = roofStar.getWorldPosition(new THREE.Vector3()); audio.tune(24,true);
   list.forEach((n, i) => streaks.push({ fn: streak(fx, sky.world(n), target, T + i * 0.14, 1.7, n === 20 ? [0xff6a50, 0xffb0a0] : undefined), done: () => { sky.slots[n].want = 0.25; roofBoost += 2.4 / Math.max(1, list.length); audio.twinkle(n); } }));
   await tween(list.length * 0.14 + 1.8, () => {});
   // the star blazes; every door lights up in turn; the sky answers
-  audio.bells(); audio.fanfare(); flash = 0.6; for (const d of doors) d.flash = T + 0.3 + d.n * 0.07;
+  landscape.fly(); audio.fanfare(); flash = reduced.matches ? 0 : 0.6; for (const d of doors) d.flash = T + 0.3 + d.n * 0.07;
   for (let i = 0; i < 10; i++) setTimeout(() => { const p = target; fx.burst(p.x + rnd(-12, 12), p.y + rnd(-4, 6), p.z + rnd(-4, 2), 160, 5, pick([[0xffd34d, 0xffffff], [0xff5040, 0xffd34d], [0x39d353, 0xffffff], [0x9fd4ff, 0xffffff]]), 2.2, 2.2, 1.5); audio.chime(i); }, 400 + i * 380);
   for (let i = 0; i < 8; i++) shoot();
   await tween(5.5, (k) => { aur.material.uniforms.uGain.value = 0.8 + Math.sin(k * Math.PI) * 1.4; });
-  finaleDone = true; saveStars(); toast(`Happy Christmas! ${list.length} of 24 stars came home, and the Advent House shines again.`, 7000);
-  await tween(2.4, (k) => { camPos.lerpVectors(to, home, easeIO(k)); camLook.lerpVectors(l1, homeLook, easeIO(k)); });
+  finaleDone = true; saveStars();
+  await tween(2.4, (k) => { gather(reduced.matches ? 0 : 1-easeIO(k)); camPos.lerpVectors(to, home, easeIO(k)); camLook.lerpVectors(l1, homeLook, easeIO(k)); });
+  toast('Happy Christmas' + (giving?.to ? ', ' + giving.to : '') + '! ' + list.length + ' of 24 stars came home. Replay in your scrapbook.', 7000);
   finaleOn = false; mode = 'home'; busy = false; document.body.classList.remove('focus'); status();
 }
 
@@ -329,7 +424,7 @@ let game = null; const games = {}, MAKE = { delivery: createGame, swing: createS
   village: (o) => createVillage({ ...o, host: { saveKey: KEY + '-village', unlocked: villageOpen, isNew: (n) => n === dayOfDec(), next: () => { const d = dayOfDec(); return d >= 1 && d < 24 ? d + 1 : 0; }, placed: () => status() } }) };
 const setPR = (p) => { PR = p; renderer.setPixelRatio(p); composer.setPixelRatio(p); resize(); };
 const dayKey = () => { const d = today(); return params.get('seed') || `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-const newGame = (kind = 'delivery', o = {}) => MAKE[kind]({ dom: renderer.domElement, audio, seed: dayKey(), onExit: leaveGame, setPR, getPR: () => PR, bot: params.has('bot'), adaptive: !STEPS, ...o });
+const newGame = (kind = 'delivery', o = {}) => MAKE[kind]({ dom: renderer.domElement, audio, seed: dayKey(), getSeed: o.seed == null ? dayKey : undefined, onExit: leaveGame, setPR, getPR: () => PR, bot: params.has('bot'), adaptive: !STEPS, ...o });
 function enterGame(kind = 'delivery') { game = games[kind] ??= newGame(kind); document.body.classList.toggle('swing', kind === 'swing'); document.body.classList.toggle('carol', kind === 'carol'); document.body.classList.toggle('band', kind === 'band'); document.body.classList.toggle('vill', kind === 'village'); view = 'game'; rp.scene = game.scene; rp.camera = game.camera; resize(); game.start(); document.body.classList.add('game'); }
 async function startGame(kind = 'delivery') {
   if (busy || view !== 'main') return; busy = true; mode = 'seq'; audio.unlock(); document.body.classList.add('focus');
@@ -358,6 +453,15 @@ async function leaveGame() {
   mode = 'home'; busy = false; document.body.classList.remove('focus'); status();
 }
 
+function choose(n) {
+  const d = doors.find(door => door.n === n);
+  if (!d || busy) return;
+  audio.unlock();
+  if (canOpen(n)) openDoor(d);
+  else if (n === tomorrow()) peekDoor(d);
+  else lockedDoor(d);
+}
+$('today').onclick = () => choose(dayOfDec());
 // ---------- pointer ----------
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 function pickAt(e) {
@@ -367,7 +471,8 @@ function pickAt(e) {
 }
 let lastTrail = 0;
 addEventListener('pointermove', (e) => {
-  mx = (e.clientX / innerWidth) * 2 - 1; my = (e.clientY / innerHeight) * 2 - 1; idle = 0; if (view !== 'main' || mode !== 'home' || maker.isOpen) return;
+  const follow = !reduced.matches && e.pointerType !== 'touch' && camera.zoom === 1;
+  mx = follow ? (e.clientX / innerWidth) * 2 - 1 : 0; my = follow ? (e.clientY / innerHeight) * 2 - 1 : 0; idle = 0; if (view !== 'main' || mode !== 'home' || maker.isOpen) return;
   const h = pickAt(e); hover = h?.door ?? null; renderer.domElement.style.cursor = h ? 'pointer' : 'default';
   if (T - lastTrail > 0.025) { lastTrail = T; const p = ray.ray.at(16, v1); fx.emit(p.x, p.y, p.z, rnd(-0.3, 0.3), rnd(-0.6, 0.1), rnd(-0.3, 0.3), pick([0xffe9a0, 0xffffff, 0xbfe0ff]), rnd(0.5, 1.1), rnd(0.35, 0.7), 0.6); }
 });
@@ -380,16 +485,17 @@ renderer.domElement.addEventListener('click', (e) => {
     return;
   }
   if (view !== 'main' || busy) return; const h = pickAt(e);
-  if (h?.door) { const d = h.door; (d.opened || canOpen(d.n)) ? openDoor(d) : d.n === tomorrow() ? peekDoor(d) : lockedDoor(d); } else if (h?.obj) h.obj.userData.click();
+  if (h?.door) choose(h.door.n); else if (h?.obj) h.obj.userData.click();
   else { const p = ray.ray.at(18, v1); fx.burst(p.x, p.y, p.z, 30, 2.5, [0xffe9a0, 0xffffff, 0x9fd4ff], 1.2, 0.9, 1); audio.chime(Math.floor(rnd(8))); }
 });
 
 // ---------- loop ----------
-const ticks = []; let lastStatus = 0, thumbWait = 0;
+const ticks = []; let thumbWait = 0;
 const clock = new THREE.Clock(), STEPS = +params.get("steps") || 0; // steps: deterministic test stepping
 function updateMain(dt) {
   for (const f of ticks) f(T, dt); smokes.forEach((s) => s(T));
-  const a = T * 0.085 + 4.2; SP(a, v1); SP(a + 0.03, v2); team.position.copy(v1); team.lookAt(v2);
+  sleighPhase += dt*(0.075+progress*0.003);
+  const a = sleighPhase; SP(a, v1); SP(a + 0.03, v2); team.position.copy(v1); team.lookAt(v2);
   v2.sub(v1).normalize(); for (let i = 0; i < 3; i++) fx.emit(v1.x - v2.x * rnd(1, 2.5), v1.y + rnd(0.3, 1), v1.z - v2.z * rnd(1, 2.5), rnd(-0.4, 0.4), rnd(-0.5, 0.2), rnd(-0.4, 0.4), pick([0xffd34d, 0xffffff, 0xff7050]), rnd(1.5, 3.5), rnd(0.8, 1.6), 0.2);
   if (Math.random() < 0.004) shoot();
   for (let i = shoots.length - 1; i >= 0; i--) { const s = shoots[i]; s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; fx.emit(s.x, s.y, s.z, 0, 0, 0, 0xffffff, 0.5, 2.2, 0); if (s.life < 0) shoots.splice(i, 1); }
@@ -397,11 +503,25 @@ function updateMain(dt) {
   sm1.userData.hat.position.y = 0.24 + Math.sin(clamp((T - sm1.userData.t0) / 0.9) * Math.PI) * 0.3; sm1.userData.armR.rotation.z = -2 - Math.sin(T * 1.5) * 0.2; sm2.rotation.z = Math.sin(T * 1.3) * 0.05;
   george.userData.wave(T); nod(mse, T, 0.1 + 0.5 * Math.sin(clamp((T - mse.userData.t0) / 0.9) * Math.PI), 0.6); nod(cow, T + 2, 0.1, 0.8);
   gableStar.rotation.z = T * 0.3; roofStar.rotation.y = T * 0.8;
-  const tm = tomorrow();
+  landscape.update(T,progress,team);
+  const tm = tomorrow(), current = dayOfDec();
+  todayRing.visible = false;
+  spill.intensity = progress*0.18;
   for (const d of doors) {
     const sh = clamp((T - d.shake) / 0.5); d.group.rotation.z = sh < 1 ? Math.sin(sh * 30) * 0.035 * (1 - sh) : 0;
     const fl = Math.max(0, 1 - Math.abs(T - d.flash) / 0.6) * 2.2, ready = canOpen(d.n) && !d.opened;
-    d.mat.emissiveIntensity = lerp(d.mat.emissiveIntensity, (hover === d ? 0.75 : 0.3) + (ready ? 0.3 + 0.25 * Math.sin(T * 3 + d.n) : 0) + fl, 0.15);
+    const highlighted = ready && current === d.n && d.solid.visible && mode === 'home';
+    if (highlighted) {
+      if (todayRing.parent !== d.group) d.group.add(todayRing);
+      todayRing.visible = true;
+      todayRing.scale.setScalar(reduced.matches ? 1 : 1+0.04*Math.sin(T*3));
+      if (!reduced.matches && Math.random()<0.2) fx.emit(d.x+rnd(-1,1),d.y+rnd(0,DH),0.35,0,0.45,0,0xffca42,1.1,1.6,0);
+    }
+    d.badge.visible = d.opened && found.has(d.n) && mode === 'home';
+    d.frost.visible = !ready && !d.opened && d.n!==tm && mode==='home';
+    d.warm.visible = mode==='home' && (ready || d.opened);
+    d.warm.material.opacity = highlighted ? 0.55 : d.opened ? 0.21 : 0.13;
+    d.mat.emissiveIntensity = lerp(d.mat.emissiveIntensity, (hover === d ? 0.75 : 0.12) + (ready ? 0.58 + (reduced.matches ? 0 : 0.15 * Math.sin(T * 3 + d.n)) : 0) + fl, 0.15);
     if (d.wm) d.wm.uniforms.uGlow.value = (hover === d ? 1.25 : 1) + fl; d.pm.uniforms.uTime.value = T;
     const kOn = d.n === tm && !d.opened; d.key.visible = d.leak.visible = kOn;
     if (kOn) { const p = 0.75 + 0.25 * Math.sin(T * 2.2); d.keyHalo.material.opacity = 0.5 * p + (hover === d ? 0.3 : 0); d.leak.material.opacity = 0.55 * p; if (Math.random() < 0.05) fx.emit(d.x + rnd(-0.8, 0.8), d.y + 0.05, 0.3, rnd(-0.1, 0.1), rnd(0.1, 0.4), rnd(0.1, 0.3), 0xffc060, 1.2, 0.5, 0); }
@@ -419,9 +539,9 @@ function updateMain(dt) {
   sky.update(T, dt, isDec() || finaleDone ? 1 : 0);
   for (let i = streaks.length - 1; i >= 0; i--) if (streaks[i].fn(T)) { streaks[i].done?.(); streaks.splice(i, 1); }
   fx.update(dt);
-  if (mode === 'home') { camera.position.set(home.x + mx * 2.2, home.y - my * 1.1 + Math.sin(T * 0.3) * 0.15, home.z); camera.lookAt(homeLook.x + mx * 0.5, homeLook.y - my * 0.3, 0); }
+  if (mode === 'home') { camera.position.set(pan.x + mx * 2.2, home.y + pan.y - my * 1.1 + (reduced.matches ? 0 : Math.sin(T * 0.3) * 0.15), home.z); camera.lookAt(pan.x + mx * 0.5, homeLook.y + pan.y - my * 0.3, 0); }
   else { camera.position.copy(camPos); camera.lookAt(camLook); }
-  if (T - lastStatus > 1) { lastStatus = T; status(); }
+
 }
 let rawDt = 0;
 function frame() { requestAnimationFrame(frame); if (!STEPS) { rawDt = clock.getDelta(); tick(Math.min(rawDt, 0.05)); } else composer.render(); }
@@ -466,8 +586,14 @@ async function start() {
   try { await Promise.race([document.fonts.load('700 100px "Mountains of Christmas"'), new Promise((r) => setTimeout(r, 1800))]); } catch { /* fall back to Georgia */ }
   buildDoors(); scene.traverse((o) => { if (o.userData.tick) ticks.push(o.userData.tick); });
   sky.set(found, (n) => canOpen(n)); // the stars already home, and faint gaps where a missed door's star could still be fetched
-  resize(); status(); frame(); document.body.classList.add('ready');
-  if (giving) { const who = giving.from ? ` from ${giving.from.replace(/^(love|with love|lots of love),?\s*/i, '')}` : '', n = giving.notes.filter((t) => t.trim()).length; setTimeout(() => toast(`🎁 A gift${who}: ${n} little note${n === 1 ? '' : 's'} hidden behind the doors, one for each day it opens.`, 7000), isDec() ? 1500 : 8800); }
+  resize(); status();
+  // The calendar follows wall time even when software rendering slows the scene clock.
+  setInterval(() => { if (!busy && !document.hidden) status(); },1000);
+  document.addEventListener('visibilitychange',()=>{ if (!document.hidden && !busy) status(); });
+  frame(); document.body.classList.add('ready');
+  document.body.dataset.theme = giving?.theme || 'gold';
+  setupPanel({ giving, doors, found, canOpen, choose, replay:finale, hasFinale:()=>finaleDone });
+  if (giving && !giving.greeting) { const who = giving.from ? ` from ${giving.from.replace(/^(love|with love|lots of love),?\s*/i, '')}` : '', n = giving.notes.filter((t) => t.trim()).length; setTimeout(() => toast(`🎁 A gift${who}: ${n} little note${n === 1 ? '' : 's'} hidden behind the doors, one for each day it opens.`, 7000), isDec() ? 1500 : 8800); }
   if (!isDec()) setTimeout(() => toast('Every door is sleeping until December — but the snow, the stars and a few friends are wide awake. Try clicking them.', 7000), 1500);
   const o = +params.get('open'); if (params.has('shot')) $('veil').remove();
   const ck = +params.get('click'); if (ck) setTimeout(() => openDoor(doors.find((x) => x.n === ck)), STEPS ? 0 : 600);

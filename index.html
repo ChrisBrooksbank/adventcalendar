@@ -172,13 +172,25 @@
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
 </script>
+<link rel="stylesheet" href="house.css">
 </head>
 <body>
 <div id="stage"></div>
 <div id="fade"></div>
 <div id="mist"></div>
-<header class="ui"><h1 id="h1">The Advent House</h1><div id="status"></div><div><span id="play-wrap"><button id="play-btn" class="pill" aria-haspopup="true" aria-expanded="false" aria-controls="games">✦ Play</button><span id="games" hidden><button id="play" class="pill">🛷 Fly the sleigh</button><button id="swing" class="pill">🐒 George swings</button><button id="carol" class="pill">⭐ Carol of the doors</button><button id="band" class="pill">🎶 The friends’ concert</button></span></span><button id="village" class="pill">🏘 My village <span id="vbadge" hidden></span></button><button id="gift-btn" class="pill">🎁 Make it a gift</button></div></header>
+<header class="ui"><h1 id="h1">The Advent House</h1><div id="status"></div><div id="progress"></div><div id="activities"><span id="play-wrap"><button id="play-btn" class="pill" aria-haspopup="true" aria-expanded="false" aria-controls="games">✦ Play</button><span id="games" hidden><button id="play" class="pill">🛷 Fly the sleigh</button><button id="swing" class="pill">🐒 George swings</button><button id="carol" class="pill">⭐ Carol of the doors</button><button id="band" class="pill">🎶 The friends’ concert</button></span></span><button id="village" class="pill">🏘 My village <span id="vbadge" hidden></span></button><button id="gift-btn" class="pill">🎁 Make it a gift</button></div></header>
 <button id="sound" class="ui" title="Sound on / off" aria-label="Toggle sound">♪</button>
+<nav id="tools" aria-label="House">
+  <button class="pill" id="today" hidden></button>
+  <button class="pill" id="book">Scrapbook</button>
+  <button class="pill" id="settings" aria-label="Settings">⚙</button>
+  <button class="pill" id="reset-view" hidden>Reset view</button>
+</nav>
+<dialog id="panel" aria-labelledby="panel-title">
+  <form method="dialog"><button class="gift-x" aria-label="Close">×</button></form>
+  <h2 id="panel-title"></h2>
+  <div id="panel-content"></div>
+</dialog>
 <div id="toast" class="ui" role="status"></div>
 <div id="cap" class="ui">
   <div class="n">Door <span id="num"></span></div>

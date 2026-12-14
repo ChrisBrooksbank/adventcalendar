@@ -4,6 +4,7 @@
 const { defineConfig, devices } = require('@playwright/test');
 const PORT = 8124;
 module.exports = defineConfig({
+  snapshotPathTemplate: '{testDir}/screenshots/{arg}{ext}',
   testDir: 'tests',
   timeout: 240_000,
   expect: { timeout: 15_000 },

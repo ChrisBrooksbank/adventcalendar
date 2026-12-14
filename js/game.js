@@ -76,10 +76,10 @@ function speedSnow(n = 1600) {
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.userData.u = mat.uniforms; return pts;
 }
 
-export function createGame({ dom, audio, seed = 'tonight', onExit, setPR, getPR, bot = false, adaptive = true, record = true }) {
+export function createGame({ dom, audio, seed = 'tonight', getSeed, onExit, setPR, getPR, bot = false, adaptive = true, record = true }) {
   const $ = (id) => document.getElementById(id), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, coarse = matchMedia('(pointer: coarse)').matches;
   const ui = { score: $('g-score'), combo: $('g-combo'), magic: $('g-magic'), bar: $('g-bar'), tune: $('g-tune'), msg: $('g-msg'), pops: $('g-pops'), final: $('g-final'), stats: $('g-stats'), best: $('g-best') };
-  const seedN = hash(String(seed));
+  let seedN = hash(String(seed));
 
   // ---------- scene ----------
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, 0.1, 600);
@@ -241,6 +241,8 @@ export function createGame({ dom, audio, seed = 'tonight', onExit, setPR, getPR,
     const len = CHUNKS[name](genZ, D) + GAP; dress(genZ, len, name !== 'lake'); genZ += len; lastChunk = name; chunkI++;
   }
   function reset() {
+    seed = getSeed?.() ?? seed;
+    seedN = hash(String(seed));
     houses.forEach((h) => h.on && freeHouse(h)); ents.forEach((e) => e.pool.put(e.o)); ents.length = obstacles.length = 0;
     for (const t of trees) { for (let i = 0; i < NT; i++) t.setMatrixAt(i, ZERO); t.instanceMatrix.needsUpdate = true; } for (let i = 0; i < NM; i++) mounds.setMatrixAt(i, ZERO); mounds.instanceMatrix.needsUpdate = true;
     presents.forEach((p) => { p.on = false; p.o.visible = false; }); fx.life.fill(0);

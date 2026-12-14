@@ -1,0 +1,76 @@
+header { background:linear-gradient(#020824b8,transparent); padding-top: max(8px,env(safe-area-inset-top)); }
+header h1 { padding:0 48px; font-size:clamp(26px,min(8.8vw,4.8vh),52px); overflow-wrap:anywhere; text-wrap:balance; }
+#status { margin-top:4px; text-shadow:0 1px 4px #000; }
+#progress { color:var(--gold); font-size:16px; }
+#progress:empty { display:none }
+#tools { position:fixed; bottom:calc(14px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); z-index:3; display:flex; gap:6px; justify-content:center; width:max-content; max-width:98vw; }
+#tools button { background:#071338ea; padding:9px 16px; min-height:42px; }
+#tools #today { background:linear-gradient(#ffe6a8,#efbd67); color:#361707; font-weight:bold; }
+#tools #settings { font:22px/1 Georgia; padding:8px 12px; }
+body.focus #tools,body.gifting #tools { display:none }
+#toast { bottom:calc(70px + env(safe-area-inset-bottom)); width:max-content; overflow-wrap:anywhere; }
+#panel,#gift { color:#fff; border:none; }
+#panel { background:linear-gradient(160deg,#172e54,#070e29); width:min(94vw,680px); max-height:90dvh; border-radius:18px; border:1px solid #ffe2a077; padding:24px; font-size:19px; overflow-wrap:anywhere; }
+dialog::backdrop { background:#030a22bf; backdrop-filter:blur(5px); }
+#panel h2 { margin:0 36px 20px 0; color:var(--gold); font:700 36px/1.1 "Mountains of Christmas",Georgia,serif; }
+#panel label { display:flex; align-items:center; justify-content:space-between; margin:16px 0; }
+input[type=range] { accent-color:var(--gold); max-width:55%; }
+select { font:inherit; color:var(--gold); background:#102044; border:1px solid #ffe2a077; border-radius:8px; padding:6px; }
+#panel select { max-width:100%; }
+#panel-content > select { max-width:calc(100% - 78px); }
+#panel select + button { margin-left:6px; padding:8px 13px; }
+#panel button:disabled { opacity:.6; cursor:default; }
+#pages { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:14px; margin-top:16px; }
+.memory, .postcard { background:#fff1cc; color:#43221b; border-radius:8px; padding:15px; font-size:18px; box-shadow:inset 0 0 0 4px #fff1cc,inset 0 0 0 5px #aa762a88; }
+.memory h3 { margin:8px 0; }
+.memory p { margin:6px 0 12px; }
+.memory button { background:#183559; }
+.memory small { color:#88401b; font-weight:bold; }
+.memory .art { float:right; font-size:34px; }
+.postcard,.memory blockquote { white-space:pre-line; overflow-wrap:anywhere; margin:12px 0; }
+[data-theme="forest"] { --gold:#c6ffde; }
+[data-theme="berry"] { --gold:#ffced4; }
+[data-theme="forest"] :is(#note,.postcard,.memory),.postcard[data-theme="forest"] { background:#dcf8df; color:#103f30; }
+[data-theme="berry"] :is(#note,.postcard,.memory),.postcard[data-theme="berry"] { background:#ffe2e2; color:#681728; }
+#gift { margin:0; width:100%; height:100%; max-width:none; max-height:none; }
+#gift .gift-card { min-width:0; scroll-padding:20px 0 80px; }
+.gift-notes li { min-width:0; }
+.gift-card .pill { padding:6px 12px; font-size:16px; }
+.gift-card .preview { margin-top:4px; }
+.gift-foot:has(.gift-out:not([hidden])) { position:static; }
+.gift-out img { display:block; width:min(100%,260px); image-rendering:pixelated; margin:10px auto; }
+.gift-out a { color:var(--gold); }
+#cap { max-height:100dvh; overflow-y:auto; overscroll-behavior:contain; }
+body.day #cap.scrollable { pointer-events:auto; }
+#note figcaption { overflow-wrap:anywhere; }
+:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+@media (max-width:600px) and (orientation:portrait) {
+  header h1 { font-size:clamp(24px,8vw,39px); padding:8px 40px 0; }
+  #status { font-size:16px; padding:0 25px; }
+  #activities { position:fixed; bottom:calc(65px + env(safe-area-inset-bottom)); left:0; right:0; }
+  #activities .pill,#tools .pill { padding:9px 8px; font-size:15px; margin:2px; background-color:#091638ee; }
+  #activities #gift-btn { background:#811d34; }
+  #activities { display:flex; justify-content:center; align-items:center; }
+  #activities #play-wrap { flex-shrink:0; }
+  #activities #games { left:0; }
+  #games { bottom:calc(100% + 6px); top:auto; }
+  #toast { bottom:calc(130px + env(safe-area-inset-bottom)); }
+  #tools { gap:1px; flex-wrap:wrap; }
+  #tools #reset-view { position:absolute; bottom:110px; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  #cap { justify-content:safe flex-end; }
+  header { width:29vw; right:auto; padding-inline:5px; }
+  header h1,#status { padding:0; }
+  #activities { display:grid; justify-items:center; }
+  #games { left:0; top:0; transform:translateX(48%); }
+  #tools { left:auto; right:8px; transform:none; flex-direction:column; max-width:25vw; }
+  #tools #settings { align-self:flex-end; }
+  #tools { bottom:4px; }
+  #tools .pill { padding:5px 10px; min-height:32px; }
+  #progress { font-size:14px; }
+  #games { max-height:60dvh; overflow-y:auto; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::after { animation:none!important; transition:none!important; }
+}

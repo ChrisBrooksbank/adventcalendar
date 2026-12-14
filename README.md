@@ -53,9 +53,19 @@ Except this calendar has a few extracurricular activities. Father Christmas need
 2. **Click or tap a numbered door.** During December, doors up to today’s date can open. Come back tomorrow for the next one.
 3. **Turn up the sound.** Interact with the page to allow browser audio; the **♪** button toggles sound.
 4. **Meet the neighbours.** Click the friends outside. George is particularly keen to demonstrate something inadvisable.
-5. **Try the buttons above the house.** **✦ Play** opens a menu of the four games, **🏘 My village** shows the village you're building, and **🎁 Make it a gift** turns the calendar into a present. The calendar is only the beginning.
+5. **Try the house controls.** **✦ Play** opens a menu of the four games, **🏘 My village** shows the village you're building, and **🎁 Make it a gift** turns the calendar into a present. The calendar is only the beginning.
 
 Visiting outside December? The house and its activities are still worth a trip. For a tour with every calendar door available, use the [Christmas Eve preview](https://chrisbrooksbank.github.io/adventcalendar/?date=2026-12-24). Preview door progress is saved separately from ordinary calendar progress.
+
+### Watching December unfold
+
+The gold wreath marks today's door. Open it with **Open today’s door**, or use the door picker in **Scrapbook** with a keyboard. A small gold star on an open window means you found its star. Each story card includes the carol, your note if there is one, and a button to revisit the scene. After the Christmas Eve show, use **Replay Christmas Eve** in the scrapbook.
+
+Opening doors adds snow, lights, presents and a little snowman. Tap the moon, the fir by the house or the tall snowman a few times. On touch screens, pinch to zoom, drag to pan and tap **Reset view** to return. The gear opens music and effects sliders and Auto, Low, Medium and High graphics settings. The house remembers these choices on your device and respects the system setting for reduced motion.
+
+### Making a gift
+
+Choose Candlelight, Winter pine or Holly berry. Add an optional opening card and preview each note. Drafts save locally as you type. On a shared device, use **Clear draft** after saving your link. Anyone with the link can read its contents, including future messages. The QR code is generated in the browser. Download it to print on a card, or send the link directly if it is too long for a QR code.
 
 ### The pocket-sized controls guide
 
@@ -118,6 +128,9 @@ js/
   doors.js          Door fragments, opening effects, and portal shader
   look.js           Quality tiers, shadows, reflections, grade pass, doorway camera, living windows
   stars.js          Twenty-Four Stars: hidden star-sparks, the constellation, keyhole riddles
+  winter.js         Seasonal scenery, door decorations and interactive surprises
+  explore.js        Touch navigation around the house
+  panel.js          Scrapbook, opening card and settings
   gift.js           Make it a gift: the gift form, and notes packed into the link's #hash
   village.js        My Village: buildings, placement, neighbours, and villagers
   kit.js            Shared 3D scenery, geometry, and effects
@@ -140,7 +153,7 @@ docs/               README animation
 <details>
 <summary><strong>Workshop notes: checking changes</strong></summary>
 
-Run `npm install` once, then `npm test`. Playwright starts the server and runs the built-in selftest, opens several doors, checks a gift link from start to finish, and makes sure the **✦ Play** menu opens, closes and starts a game. A second project repeats the menu check on an emulated iPad, then taps doors, folds a door's caption on a phone-sized screen, opens the gift form without raising the keyboard, and pinches and twists My Village. GitHub Actions runs the same tests on every push and pull request. Set `PW_CHANNEL=chrome` to use your installed Chrome instead of Playwright's Chromium.
+Run `npm ci` and `npx playwright install chromium` once, then `npm test`. The house tests cover date changes, gift cards, keyboard selection and phone and desktop screenshots. To refresh the screenshot references after a visual change, run `npx playwright test tests/house.spec.js -g composition --update-snapshots` and inspect both images. Playwright starts the server and runs the built-in selftest, opens several doors, checks a gift link from start to finish, and makes sure the **✦ Play** menu opens, closes and starts a game. A second project repeats the menu check on an emulated iPad, then taps doors, folds a door's caption on a phone-sized screen, opens the gift form without raising the keyboard, and pinches and twists My Village. GitHub Actions runs the same tests on every push and pull request. Set `PW_CHANNEL=chrome` to use your installed Chrome instead of Playwright's Chromium.
 
 To check by hand, run the local server, then visit [`/?selftest`](http://localhost:8123/?selftest). The built-in browser checks exercise all 24 scenes, validate the songs, run the concert programme, and report captured errors in a `SELFTEST` result on the page.
 
@@ -173,6 +186,8 @@ These synchronous helpers can take a moment. Use [`/sound-test.html`](http://loc
 **Can I help decorate?** Absolutely: [report a bug or suggest an idea](https://github.com/ChrisBrooksbank/adventcalendar/issues), or open a pull request. For visual changes, include a screenshot or short recording; for bugs, include your browser, device, and the URL you used so the same date and mode can be reproduced.
 
 ### Credits in the closing titles
+
+Gift QR codes use [qrcode-generator 2.0.4](https://github.com/kazuhikoarase/qrcode-generator), bundled in `vendor/qrcode.js` under the [MIT licence](vendor/qrcode.LICENSE).
 
 Built with [Three.js](https://threejs.org/), bundled in `vendor/three/`. The lettering pairs **Mountains of Christmas** with **Cormorant Garamond**, served through Google Fonts. The house, games, and synthesised soundtrack live here in the repository—follow the file map above if you fancy peeking behind the scenery.
 
